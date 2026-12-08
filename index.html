@@ -2140,6 +2140,9 @@ if (typeof Chart !== "undefined") { Chart.defaults.color = "#334155"; }
         .inv-hero .inv-lbl { font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: .6px; color: #717986; margin-bottom: 10px; padding-right: 40px; min-height: 24px; }
         .inv-hero .inv-val { font-family: var(--font-mono); font-size: 27px; font-weight: 800; color: var(--text); letter-spacing: -.5px; line-height: 1; display: flex; align-items: baseline; gap: 5px; }
         .inv-hero .inv-unit { font-family: var(--font); font-size: 11px; font-weight: 700; color: var(--acc); letter-spacing: 0; }
+        .inv-hero .inv-val { flex-wrap: wrap; row-gap: 3px; }
+        .inv-hero .inv-km { flex-basis: 100%; } /* km always on its own line under the metres figure */
+        .inv-hero .inv-km, .inv-group-head .inv-gtotal .inv-km { font-family: var(--font); font-size: 11px; font-weight: 700; color: #717986; letter-spacing: 0; white-space: nowrap; }
         .inv-hero .inv-sub { position: relative; z-index: 1; font-size: 10.5px; color: #717986; margin-top: 8px; }
         .inv-group-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(255px, 1fr)); gap: 14px; }
         .inv-group { background: var(--surface); border: 1.5px solid #dbe3ec; border-radius: var(--radius); padding: 16px 18px 10px; box-shadow: var(--shadow); }
@@ -2402,6 +2405,28 @@ if (typeof Chart !== "undefined") { Chart.defaults.color = "#334155"; }
                 -webkit-print-color-adjust: exact;
                 print-color-adjust: exact;
             }
+            /* The report header (logo, report title, "Management Summary - generated ...", Period) is white
+               text on a navy bar. The print reset above strips every background, so the navy bar vanished and
+               the title / subtitle turned white-on-white - only the logo was left. Restore the bar, like the
+               table headers above. The Top / Bottom performers list headings had the same problem. */
+            #printMgmtReport .rp-head {
+                background: #0d1b2a !important;
+                color: #fff !important;
+                -webkit-print-color-adjust: exact;
+                print-color-adjust: exact;
+            }
+            #printMgmtReport .rp-head h1,
+            #printMgmtReport .rp-head p {
+                color: #fff !important;
+                opacity: 1 !important;
+            }
+            #printMgmtReport .rp-perf-list-head {
+                color: #fff !important;
+                -webkit-print-color-adjust: exact;
+                print-color-adjust: exact;
+            }
+            #printMgmtReport .rp-perf-list-head.top { background: #059669 !important; }
+            #printMgmtReport .rp-perf-list-head.bottom { background: #dc2626 !important; }
             #printMgmtReport .rp-table td {
                 border: 1px solid #B0B8C4 !important;
                 vertical-align: middle;
@@ -3631,7 +3656,7 @@ table tr:hover td { background: #fafbfd; }
     .stat-grid, .qc-stat-grid { grid-template-columns: 1fr; }
 }
 </style>
-<script>/* PIN lock: if this tab was already unlocked, skip the lock screen (set before the page paints) */try{if(sessionStorage.getItem("wdd_unlocked")==="1")document.documentElement.classList.add("wdd-unlocked");}catch(e){}</script>
+<script>/* PIN lock: if this tab was already unlocked, skip the lock screen (set before the page paints) - unless the tab has been inactive for more than 10 minutes */try{if(sessionStorage.getItem("wdd_unlocked")==="1"){var wddLa=Number(sessionStorage.getItem("wdd_last_active"))||0;if(wddLa&&Date.now()-wddLa>600000)sessionStorage.removeItem("wdd_unlocked");else document.documentElement.classList.add("wdd-unlocked");}}catch(e){}</script>
 <style>
 #wddPinLock{position:fixed;inset:0;z-index:2147483647;display:flex;align-items:center;justify-content:center;background:linear-gradient(135deg,#0b1f3a 0%,#163f7c 100%);font-family:Inter,system-ui,-apple-system,"Segoe UI",sans-serif}
 html.wdd-unlocked #wddPinLock{display:none}
@@ -3711,6 +3736,7 @@ html.wdd-unlocked #wddPinLock{display:none}
             memUnlocked = v;
             try { if (v) sessionStorage.setItem("wdd_unlocked", "1"); else sessionStorage.removeItem("wdd_unlocked"); } catch (e) {}
             document.documentElement.classList.toggle("wdd-unlocked", v);
+            if (v && window.wddIdleStamp) window.wddIdleStamp(true);
         }
         var input = document.getElementById("wddPinInput"), btn = document.getElementById("wddPinBtn"),
             err = document.getElementById("wddPinErr"), lock = document.getElementById("wddPinLock");
@@ -3742,8 +3768,37 @@ html.wdd-unlocked #wddPinLock{display:none}
         function focusSoon() { setTimeout(function () { if (!document.documentElement.classList.contains("wdd-unlocked")) input.focus(); }, 50); }
         if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", focusSoon); else focusSoon();
 
-        window.wddPinLockNow = function () { setUnlocked(false); err.textContent = ""; input.value = ""; focusSoon(); };
+        window.wddPinLockNow = function (reason) {
+            setUnlocked(false); err.textContent = ""; input.value = ""; focusSoon();
+        };
         window.wddPinSha256 = sha256;
+
+        // ---- Session time-out: lock the portal after 10 minutes without activity ----
+        // Locking only puts the PIN screen on top - the page underneath (open forms, filters,
+        // unsaved typing) is left exactly as it was and is back after the PIN is entered.
+        var IDLE_LIMIT_MS = 10 * 60 * 1000, IDLE_KEY = "wdd_last_active";
+        var lastActive = Date.now(), lastSaved = 0;
+        function isUnlockedNow() { return document.documentElement.classList.contains("wdd-unlocked"); }
+        window.wddIdleStamp = function (force) {
+            var now = Date.now();
+            lastActive = now;
+            if (force || now - lastSaved > 3000) { lastSaved = now; try { sessionStorage.setItem(IDLE_KEY, String(now)); } catch (e) {} }
+        };
+        function idleCheck() {
+            if (!isUnlockedNow()) return;
+            var stored = 0; try { stored = Number(sessionStorage.getItem(IDLE_KEY)) || 0; } catch (e) {}
+            var last = Math.max(lastActive, stored); // activity in another tab of the same session also counts
+            if (Date.now() - last >= IDLE_LIMIT_MS) {
+                window.wddPinLockNow("idle");
+                err.textContent = "Locked after 10 minutes of inactivity. Enter your PIN to continue.";
+            }
+        }
+        ["mousemove", "mousedown", "keydown", "wheel", "scroll", "touchstart", "pointerdown", "click"].forEach(function (ev) {
+            document.addEventListener(ev, function () { if (isUnlockedNow()) window.wddIdleStamp(false); }, { capture: true, passive: true });
+        });
+        document.addEventListener("visibilitychange", function () { if (!document.hidden) idleCheck(); });
+        setInterval(idleCheck, 15000);
+        if (isUnlockedNow()) window.wddIdleStamp(true);
         window.wddPinChangeOpen = function () {
             var old = document.getElementById("wddPinChange"); if (old) old.remove();
             var o = document.createElement("div");
@@ -5291,7 +5346,8 @@ html.wdd-unlocked #wddPinLock{display:none}
                             </div>
                         </div>
                         <div style="display:flex; gap:8px; flex-wrap:wrap; margin:-6px 0 16px;">
-                            <button class="btn btn-teal btn-sm no-print" onclick="exportUtilityInventoryXlsx()" title="Downloads one Statistics-format XLSX per project currently shown below (Job Number + Ferrules/Main Pipe/Service Pipe/Meter Count, with yellow TOTAL rows)">📊 Export Inventory (XLSX)</button>
+                            <button class="btn btn-teal btn-sm no-print" onclick="exportUtilityInventoryXlsx()" title="Downloads one Statistics-format XLSX per project currently shown below (Job Number + Ferrules/Main Pipe/Service Pipe/Meter Count, with light-grey TOTAL rows)">📊 Export Inventory (XLSX)</button>
+                            <button class="btn btn-teal btn-sm no-print" onclick="exportUtilityInventoryPdf()" title="Downloads the same Statistics sheet as a PDF (project details + Ferrules / Main Pipe / Service Pipe / Meter Count) for the single project shown below">📄 Export Inventory (PDF)</button>
                             <button class="btn btn-ghost btn-sm no-print" onclick="exportMpSpSummaryXlsx()" title="One combined XLSX — Project Number, Area, Contractor, Last Survey, Category, Status, MP Length (sum of M150–M600) and SP Length (sum of SP12–SP50) — for the projects currently shown below, respecting whatever filters are applied. Set the Month/Year filters above first for a monthly or yearly report.">📈 Export MP/SP Summary</button>
                         </div>
 
@@ -6039,8 +6095,8 @@ html.wdd-unlocked #wddPinLock{display:none}
                                 <input class="filter-input" type="date" id="nhcFilterTo" onchange="nhcDateRangeChanged()">
                             </div>
                             <div class="filter-group">
-                                <div class="filter-label" title="Applies only to records dated 1 Sep 2026 onward - Submission Date wasn't tracked before then">Submission</div>
-                                <select class="filter-input" id="nhcFilterSubmission" onchange="nhcApplyFilters()">
+                                <div class="filter-label" title="Applies only to records dated 1 Sep 2026 onward - Submission Date wasn't tracked before then. Choosing No clears Month and Year so every month from September is listed">Submission</div>
+                                <select class="filter-input" id="nhcFilterSubmission" onchange="nhcSubmissionFilterChanged()">
                                     <option value="">All</option>
                                     <option value="yes">Yes</option>
                                     <option value="no">No</option>
@@ -6277,7 +6333,7 @@ html.wdd-unlocked #wddPinLock{display:none}
                                     <option value="11">11</option>
                                 </select>
                             </div>
-                            <div class="field"><label>Surveyor</label><input type="text" id="ms_surveyor" autocomplete="off" placeholder="Surveyor name" oninput="showFieldAC('ms_surveyor','ac_ms_surveyor','Surveyor')" onblur="hideAC('ac_ms_surveyor');titleCase(this)" style="width:300px;max-width:100%;height:32px;padding:0 10px;box-sizing:border-box;"><div class="ac-list" id="ac_ms_surveyor" style="display:none"></div></div>
+                            <div class="field"><label>Engineer</label><input type="text" id="ms_surveyor" autocomplete="off" placeholder="Engineer name" oninput="showFieldAC('ms_surveyor','ac_ms_surveyor','Surveyor')" onblur="hideAC('ac_ms_surveyor');titleCase(this)" style="width:300px;max-width:100%;height:32px;padding:0 10px;box-sizing:border-box;"><div class="ac-list" id="ac_ms_surveyor" style="display:none"></div></div>
                             <div class="field"><label>Requested Person</label><input type="text" id="ms_requested_person" autocomplete="off" placeholder="Requested by" oninput="showFieldAC('ms_requested_person','ac_ms_requested_person','Requested Person')" onblur="hideAC('ac_ms_requested_person');titleCase(this)" style="width:300px;max-width:100%;height:32px;padding:0 10px;box-sizing:border-box;"><div class="ac-list" id="ac_ms_requested_person" style="display:none"></div></div>
                             <div class="field"><label>Contractor</label><input type="text" id="ms_contractor" autocomplete="off" placeholder="Contractor name" oninput="showContractorAC(&#39;ms_contractor&#39;,&#39;ac_ms_contractor&#39;)" onblur="hideAC(&#39;ac_ms_contractor&#39;);titleCase(this)" style="width:300px;max-width:100%;height:32px;padding:0 10px;box-sizing:border-box;"><div class="ac-list" id="ac_ms_contractor" style="display:none"></div></div>
                             <div class="form-section-label">Dates</div>
@@ -6286,6 +6342,7 @@ html.wdd-unlocked #wddPinLock{display:none}
                             <div class="field"><label>Survey End</label><input type="date" id="ms_survey_date" style="width:300px;max-width:100%;height:32px;padding:0 10px;box-sizing:border-box;"></div>
                             <div class="field"><label>EWA Submission</label><input type="date" id="ms_ewa_submission" style="width:300px;max-width:100%;height:32px;padding:0 10px;box-sizing:border-box;"></div>
                             <div class="form-section-label">Other</div>
+                            <div class="field"><label>GIS Data</label><select id="ms_gis_data" style="width:300px;max-width:100%;height:32px;padding:0 10px;box-sizing:border-box;"><option value="YES">YES</option><option value="NO" selected>NO</option></select></div>
                             <div class="field"><label>Path (manual entry)</label><input type="text" id="ms_path" placeholder="e.g. \\server\share\folder\file.pdf" style="width:300px;max-width:100%;height:32px;padding:0 10px;box-sizing:border-box;"></div>
                             <div class="field" style="grid-column:1/-1;"><label>Details</label><input type="text" id="ms_details" placeholder="Job details"></div>
                             <div class="field" style="grid-column:1/-1;"><label>Remarks</label><input type="text" id="ms_remarks" placeholder="Any notes..."></div>
@@ -6334,15 +6391,23 @@ html.wdd-unlocked #wddPinLock{display:none}
                                 </select>
                             </div>
                             <div class="filter-group">
-                                <div class="filter-label">Surveyor</div>
+                                <div class="filter-label">Engineer</div>
                                 <select class="filter-input" id="msFilterSurveyor" onchange="msApplyFilters()">
-                                    <option value="">All Surveyors</option>
+                                    <option value="">All Engineers</option>
                                 </select>
                             </div>
                             <div class="filter-group">
                                 <div class="filter-label">Requested Person</div>
                                 <select class="filter-input" id="msFilterRequestedPerson" onchange="msApplyFilters()">
                                     <option value="">All Requested Persons</option>
+                                </select>
+                            </div>
+                            <div class="filter-group">
+                                <div class="filter-label">GIS Data</div>
+                                <select class="filter-input" id="msFilterGisData" onchange="msApplyFilters()">
+                                    <option value="">All</option>
+                                    <option value="YES">YES</option>
+                                    <option value="NO">NO</option>
                                 </select>
                             </div>
                             <div class="filter-group">
@@ -6371,7 +6436,7 @@ html.wdd-unlocked #wddPinLock{display:none}
                             </div>
                             <div style="align-self:flex-end;display:flex;gap:8px;flex-wrap:wrap;">
                                 <button class="btn btn-ghost" onclick="openContractorCleanup()">🧹 Clean Up Contractor Names</button>
-                                <button class="btn btn-ghost" onclick="wddNameStdOpen('ms')" title="Merge different spellings of the same Requested Person / Surveyor">🧹 Standardize Names</button>
+                                <button class="btn btn-ghost" onclick="wddNameStdOpen('ms')" title="Merge different spellings of the same Requested Person / Engineer">🧹 Standardize Names</button>
                             </div>
                         </div>
                     </div>
@@ -6502,7 +6567,7 @@ html.wdd-unlocked #wddPinLock{display:none}
                                 <div style="display:flex; flex-direction:column; gap:8px;">
                                     <button class="btn btn-success" onclick="msExportCSV(false)">📥 Export Filtered</button>
                                     <button class="btn btn-outline" onclick="msExportCSV(true)">📥 Export All Records</button>
-                                    <button class="btn btn-outline" onclick="ewaqcExportExcel(true)" title="Excel file of every EWA QC request, grouped by month with points totals">📨 Export EWA QC (All)</button>
+                                    <button class="btn btn-outline" onclick="ewaqcExportExcel()" title="Excel file of the EWA QC requests currently filtered in the EWA QC page, grouped by month (oldest to newest) with points totals">📨 Export EWA QC (Filtered)</button>
                                 </div>
                             </div>
                             <div style="background:#f8fafc; border-radius:var(--radius-sm); padding:18px; border:1px solid var(--border);">
@@ -6552,7 +6617,7 @@ html.wdd-unlocked #wddPinLock{display:none}
             </label><label style="display:flex;align-items:center;gap:6px;font-size:12px;cursor:pointer;">
               <input type="checkbox" class="ms-field-pick-chk" value="Team" id="msfp_Team" checked=""> Team
             </label><label style="display:flex;align-items:center;gap:6px;font-size:12px;cursor:pointer;">
-              <input type="checkbox" class="ms-field-pick-chk" value="Surveyor" id="msfp_Surveyor"> Surveyor
+              <input type="checkbox" class="ms-field-pick-chk" value="Surveyor" id="msfp_Surveyor"> Engineer
             </label><label style="display:flex;align-items:center;gap:6px;font-size:12px;cursor:pointer;">
               <input type="checkbox" class="ms-field-pick-chk" value="Requested Person" id="msfp_Requested_Person"> Requested Person
             </label><label style="display:flex;align-items:center;gap:6px;font-size:12px;cursor:pointer;">
@@ -7225,8 +7290,7 @@ html.wdd-unlocked #wddPinLock{display:none}
                             <button class="btn btn-ghost btn-sm" onclick="wddNameStdOpen('ewaqc')" title="Merge different spellings of the same Requested Person / MC Engineer">🧹 Standardize Names</button>
                             <button class="btn btn-ghost btn-sm" id="ewaqcOrderBtn" onclick="ewaqcToggleOrder()" title="Switch between newest-first and oldest-first (months and the requests inside each month)">↕ Newest first</button>
                             <span style="flex:1;"></span>
-                            <button class="btn btn-ghost btn-sm" onclick="ewaqcExportExcel(false)">⬇️ Export Excel (filtered)</button>
-                            <button class="btn btn-ghost btn-sm" onclick="ewaqcExportExcel(true)">⬇️ Export All</button>
+                            <button class="btn btn-ghost btn-sm" onclick="ewaqcExportExcel()" title="Exports only the filtered requests, oldest to newest">⬇️ Export Excel (filtered)</button>
                             <button class="btn btn-ghost btn-sm" onclick="document.getElementById('ewaqc_import_csv').click()">⬆️ Import CSV</button>
                             <input type="file" id="ewaqc_import_csv" accept=".csv" style="display:none" onchange="ewaqcImportCSV(event)">
                             <button class="btn btn-teal btn-sm" onclick="ewaqcPrint()" title="Opens the print dialog — choose 'Save as PDF' as the destination">📄 Export PDF</button>
@@ -7691,6 +7755,7 @@ html.wdd-unlocked #wddPinLock{display:none}
                             <button class="btn btn-ghost" onclick="activityLogResetFilters()">↺ Reset Filters</button>
                             <button class="btn btn-success" onclick="activityLogExportExcel()">📊 Export Excel</button>
                             <button class="btn btn-teal" onclick="activityLogExportPDF()">🖨️ Export PDF</button>
+                            <button class="btn btn-ghost" id="alArchiveBtn" onclick="wddDownloadActivityArchive()" style="display:none;" title="Older Activity Log entries (beyond the newest 5000) are kept here - click to download them as Excel">📦 Archive (0)</button>
                         </div>
                     </div>
 
@@ -7754,6 +7819,11 @@ html.wdd-unlocked #wddPinLock{display:none}
         // never throw — worst case it behaves exactly like a plain
         // localStorage.getItem, which is what the app did before.
         window.__wddOversizedKeys = window.__wddOversizedKeys || {};
+        // JSON.parse that cannot throw: an unreadable value gives the fallback, so one bad data set never stops a backup.
+        function wddSafeJson(raw, fallback) {
+            if (!raw) return fallback;
+            try { return JSON.parse(raw); } catch (e) { return fallback; }
+        }
         function wddGetItemHydrated(key) {
             try {
                 const cache = window.__wddOversizedKeys;
@@ -7761,6 +7831,58 @@ html.wdd-unlocked #wddPinLock{display:none}
             } catch (e) {}
             try { return localStorage.getItem(key); } catch (e) { return null; }
         }
+
+        // =====================================================================
+        // STORAGE HEALTH CHECK - runs before any module reads its data.
+        // =====================================================================
+        // If a saved data set can no longer be read (a save cut short by a crash or a full browser
+        // store, manual editing, an extension), the module that owns it used to fail to start, the
+        // automatic backup stopped for every module, and the next save wrote an empty list over the
+        // unreadable original. Now the unreadable value is first kept untouched under its own key
+        // (wdd_corrupt_<name>_<date-time>), the module starts empty, everything else keeps working
+        // and a banner says what happened. Readable data is never touched.
+        (function () {
+            var ARRAYS = ["wdd_survey_data", "wdd_nhc_data", "wdd_maintenance_data", "wdd_qc_data", "wdd_notes_data",
+                "wdd_vacation_data", "wdd_contacts_data", "wdd_reminders_data", "wdd_ewt_data", "wdd_ewaqc_data",
+                "wdd_resub_data", "wdd_activity_log_full", "wdd_area_ignored_pairs", "wdd_nhc_house_ignored", "wdd_blockname_ignored"];
+            var OBJECTS = ["wdd_block_meta"];
+            var recovered = [];
+            function readable(raw) { try { JSON.parse(raw); return true; } catch (e) { return false; } }
+            function stamp() { var d = new Date(), p = function (n) { return String(n).padStart(2, "0"); };
+                return d.getFullYear() + p(d.getMonth() + 1) + p(d.getDate()) + "_" + p(d.getHours()) + p(d.getMinutes()) + p(d.getSeconds()); }
+            ARRAYS.concat(OBJECTS).forEach(function (key) {
+                var raw = null;
+                try { raw = localStorage.getItem(key); } catch (e) { return; }
+                if (raw === null || raw === "" || readable(raw)) return;
+                var qkey = "wdd_corrupt_" + key.replace(/^wdd_/, "") + "_" + stamp(), kept = false;
+                try { localStorage.setItem(qkey, raw); kept = true; } catch (e) {}
+                if (!kept) { // store is full: the bad value already takes the room the copy needs, so move it
+                    try { localStorage.removeItem(key); localStorage.setItem(qkey, raw); kept = true; } catch (e) {}
+                }
+                try { localStorage.setItem(key, OBJECTS.indexOf(key) >= 0 ? "{}" : "[]"); } catch (e) {}
+                recovered.push({ key: key, copy: kept ? qkey : "" });
+            });
+            window.__wddRecoveredKeys = recovered;
+            if (!recovered.length) return;
+            function banner() {
+                if (!document.body || document.getElementById("wddRecoverBanner")) return;
+                var names = recovered.map(function (r) { return r.key.replace(/^wdd_/, "").replace(/_data$/, "").replace(/_/g, " "); }).join(", ");
+                var lost = recovered.some(function (r) { return !r.copy; });
+                var b = document.createElement("div");
+                b.id = "wddRecoverBanner";
+                b.setAttribute("role", "alert");
+                b.style.cssText = "position:fixed;left:50%;top:12px;transform:translateX(-50%);z-index:2147483000;max-width:min(680px,94vw);background:#7f1d1d;color:#fff;padding:12px 16px;border-radius:10px;box-shadow:0 8px 28px rgba(0,0,0,.4);font:13px/1.45 system-ui,sans-serif;";
+                b.innerHTML = "<b>Saved data could not be read: " + names.replace(/</g, "&lt;") + "</b><br>" +
+                    (lost ? "A copy could not be kept for at least one of them. " : "The unreadable data was kept untouched in the browser (keys starting wdd_corrupt_). ") +
+                    "Those parts start empty - restore them from your latest backup (Backup & Safety). " +
+                    "<button type=\"button\" style=\"margin-left:8px;padding:3px 10px;border-radius:6px;border:0;cursor:pointer;\">OK</button>";
+                b.querySelector("button").onclick = function () { b.remove(); };
+                document.body.appendChild(b);
+                try { logActivityEntry("system", "restore", "Unreadable saved data set aside, module started empty: " + names, null, null, "Warning"); } catch (e) {}
+            }
+            if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", function () { setTimeout(banner, 400); });
+            else setTimeout(banner, 400);
+        })();
 
         // =====================================================================
         // ON-DEMAND LIBRARY LOADING
@@ -7858,13 +7980,51 @@ html.wdd-unlocked #wddPinLock{display:none}
         // copy rather than going stale. WDD_BUILD_VERSION is a simple
         // human-readable label (bump it on meaningful rounds of changes);
         // WDD_BUILD_NUMBER/TIMESTAMP track the exact edit.
-        const WDD_BUILD_VERSION = "v3.15";
-        const WDD_BUILD_TIMESTAMP = "2026-11-25 07:44 local time (UTC+03:00)";
-        const WDD_BUILD_NUMBER = "20261125.0744";
+        const WDD_BUILD_VERSION = "v3.51";
+        const WDD_BUILD_TIMESTAMP = "08/12/2026 13:00 local time (UTC+03:00)";
+        const WDD_BUILD_NUMBER = "20261208.1300";
         // REQUIRED BUILD CHANGELOG: update this list and the build number /
         // timestamp every time the HTML build is changed. On first load of a
         // new build, the entry is persisted to the Activity Log's Updated Values.
         const WDD_BUILD_CHANGES = [
+            "Inventory Dashboard KPI cards: all six cards now have the same height, so the project-count captions line up across the row (the cards without a km line reserve an empty line)",
+            "Inventory Dashboard (Completed Projects Inventory Details): Main Pipe Length and Service Pipe Length now also show the total in kilometres, in brackets, e.g. 1,239,861 m (1,239.86 km) - on the KPI cards and in the group totals",
+            "Inventory: new Export Inventory (PDF) button - the same Statistics sheet as the Excel export (project details, Ferrules / Main Pipe / Service Pipe / Meter Count with grey TOTAL rows) as an A4 PDF, one per project; works offline (built-in PDF writer, no library)",
+            "Statistics (inventory) Excel export: every value is a real Excel value - an all-digit project number is stored as a number and Last Survey as a real date (dd/mm/yyyy) instead of text",
+            "Statistics (inventory) Excel export: project details block now shows only Project Number, Area, Contractor, Category and Last Survey (Team, Status and Generated on removed - the sheet goes to the client)",
+            "Statistics (inventory) Excel export - new clean layout: navy title bar, project details block (project number, area, contractor, category, team, last survey, status, generated on), navy section bands, light-grey zebra rows, a unit column (nos / m), light-grey TOTAL rows with dark bold text, A4 print setup with page footer. Previous layout kept in WDD_Survey_Operations_Portal_v3.45_before_new_stats_template.html",
+            "Statistics (inventory) Excel export: the TOTAL rows are filled light grey instead of yellow",
+            "Extra Time Allowances - month details window no longer closes when you click outside it; close it with the cross or Esc",
+            "Extra Time Allowances - month details window redesigned: compact, narrower, tighter rows, month and number of people in the header, Remarks column only when there are remarks, closes with Esc / click outside / the cross",
+            "Extra Time Allowances - month details window: headings centred, names left-aligned, Entries column removed",
+            "Survey Team - Extra Time Allowances - Monthly Trend: clicking a month (table row or chart bar) opens a window with each person's amount for that month (entries, amount, remarks, total); Project Details - Inventory Details: the field names (M150, SF12, WM12 ...) are bold",
+            "Maintenance Survey: the Surveyor column is now called Engineer everywhere it is shown (table, form, filter, Excel export, print, field picker, bulk update, Standardize Names, details window, Data Assistant). Saved jobs and backups are unchanged; imports accept both the Engineer and the older Surveyor header",
+            "Maintenance Survey: Active Maintenance Jobs are listed by Survey Start, oldest to newest (jobs with no Survey Start last) until a column heading is clicked; the Month column is left-aligned",
+            "Maintenance Survey: new GIS Data column (YES / NO drop-down in the job form, default NO) with a GIS Data filter; shown in the table, search, Excel export, print and import. Existing jobs were set to NO",
+            "Management Reports: printed / PDF reports showed empty chart boxes (Work Breakdown, Project Status Summary, Period Comparison, Aging & Backlog, ...) - the chart pictures were not loaded yet when the print started; printing now waits until every chart picture is ready",
+            "Management Reports: the report title did not appear when printing / saving as PDF - the header text (title, report name, period) is white on a navy bar and the print reset removed the bar, leaving white-on-white with only the logo visible; the navy bar is now kept in print (same for the Top / Bottom performers headings). Excel export: every workbook now starts with a Summary sheet carrying the report title, report name, period and filters (reports without key metrics - Monthly Details, Trend, Work Breakdown, Top & Bottom Performers, Aging - had no title in Excel at all)",
+            "Data Health: Completed with no utility quantities and GIS Data left unset now report only projects whose QC is Completed (status Completed or a QC End date), like Zero-filled utility fields",
+            "Data Health - Zero-filled utility fields: only projects whose QC is Completed in the QC module are reported (projects with no QC record, or QC not completed, are not)",
+            "Data Health - GIS Data left unset: a project whose QC (QC module) is not Completed yet is no longer reported",
+            "Data Health - Zero-filled utility fields: a project whose QC (QC module) is not Completed yet is no longer reported",
+            "NHC Records: Submission = No / Yes now start from 1 September 2026 (back from 1 August 2026); choosing No still clears Month and Year so all months from September are listed",
+            "NHC Records: (1) Submission = No now lists every record without a Submission Date from August 2026 onward, in all months (Month and Year are cleared when No is chosen; the filter used to start from September and was limited to the current month); (2) New House Connection Survey - Summary: Avg. Monthly Count is shown only when the printed records cover whole months (e.g. Month / Year selections, or From 01/xx to the last day of a month) - not for part-month date ranges such as 28/11/2026 to 02/12/2026",
+            "Chat Assistant - Weekly / Monthly summary: now shows New projects received (same Activity Log based count as the Management Reports), Total projects submitted to the client, Resubmissions sent to the client, QC completed / submitted, and WDD projects still open",
+            "Reminders: the Linked Project # box no longer shows a list of project numbers - it is a plain typing box again",
+            "Activity Log: logins, locks and unlocks are no longer recorded (they created a record for every session). The 10-minute inactivity lock itself is unchanged",
+            "Copy from tables: copying one cell no longer pastes blank space. Triple-clicking a cell (or dragging from the end of the previous cell) also copied the empty edge of the neighbouring cell, which pasted as a leading or trailing tab - blank space in Notepad or a search box, a shifted column in Excel. Empty edge cells are dropped, empty cells at the end of a row are not pasted, and a selection holding a single value pastes just that value. Applies to every table in the app",
+            "Global date format dd/mm/yyyy: every date shown in the app - record details windows (NHC Submission Date, QC dates, Last Updated), Activity Log changes, the Chat and Data Assistants (they used dd-mm-yyyy), messages, tooltips, Excel and CSV exports, report time stamps (they used 02 Dec 2026) - now appears as dd/mm/yyyy, with a safety net that converts any yyyy-mm-dd that is still shown. Stored data and backups keep yyyy-mm-dd, so sorting, filters and imports are unaffected. File names keep hyphens (slashes are not allowed in file names)",
+            "Safety fixes: (1) if a saved data set cannot be read, it is now kept untouched in the browser (wdd_corrupt_...), that part starts empty, every other module still loads and a red banner tells you to restore from backup - before, the module failed to start, the automatic backup stopped for all modules and the next save overwrote the unreadable data; (2) the automatic backup can no longer be stopped by one unreadable data set; (3) automatic and manual locks, and unlocking with the PIN, are written to the Activity Log; (4) Reminders - Linked Project # now suggests project numbers",
+            "Session time-out: the portal locks itself (PIN screen) after 10 minutes without any mouse, keyboard, scroll or touch activity - also when the tab was left open or the computer slept, and when a reload happens after more than 10 minutes. Nothing underneath is closed or lost; entering the PIN returns to the same screen",
+            "WDD Project Registry - Project Records: the table is now sorted by the date each project was added (the Project Added date from the Activity Log), newest to oldest; projects with no added date are listed after the dated ones. Clicking a column heading still sorts by that column",
+            "Maintenance Survey - EWA QC Requests: the Excel export now always lists records oldest to newest (months and the requests inside each month), whatever order the screen is showing; the Export All buttons were removed (EWA QC page and Maintenance Export & Print) - the Excel export now contains only the records that match the current filters",
+            "Build Updates tab: rows are now ordered by build number, newest first, with one row per build; opening an older copy (or the same build again) no longer moves it to the top or takes the change notes of the newer build",
+            "Activity Log: entries beyond the newest 5000 are no longer deleted - they move to an archive kept in this browser (and in backups); a 📦 Archive button on the Activity Log page downloads it as Excel",
+            "New-version banner: when the portal is opened from a web address (e.g. GitHub Pages) it checks every 30 minutes and when you return to the tab, and shows Reload now / Later if a newer build is online",
+            "Warnings when saving (you can still save anyway): WDD Project form - Submission Date before Last Survey, dates in the future, Approved YES without a Submission Date, NA/TBD placeholders; QC form - QC End before QC Start; EWA QC form - Survey Date before the request Date",
+            "Maintenance Survey - EWA QC: Requested Person (EWA) and MC Engineer content is now left-aligned in the requests table (column headings stay centred)",
+            "Project Lifecycle: corrected the dates - Survey Completed now uses the project's Last Survey date, QC Completed the QC End date and Submitted the Submission Date (no longer the day the status was changed in the Activity Log); Project Added comes only from the project's Create entry in the Activity Log and Closed from the log entry that closed it, and both stay blank (a dash) when the log has none - the QC record's added date is no longer used as a guess",
+            "Project Lifecycle dates: Project Added, Survey Completed, QC Completed, Submitted to the Client and Closed are read from the Activity Log (the project's Create / Update entries and its QC record's) and shown in the Data Assistant (Project Lifecycle block), in the Global Search results (one summary line per project / QC record) and in the project and QC Details windows (timeline). Dates are also kept in a small cache so they survive the Activity Log's 5000-entry limit; if the log has no entry, the record's own date is used (Submission Date, Last Survey, QC End, QC Date Added), and a stage that was reached but has no date reads Not recorded. This replaces the earlier Project Added On line",
             "Project status lifecycle: new Submitted status - Completed is only for a project whose survey is done but not yet submitted; a project with a Submission Date (not approved) is now Submitted; Closed when the client approves. Set automatically from the Submission Date on every save, in the Add/Edit form, Quick Status Update and Data Submission reminders; projects already submitted to the client are switched once when this version opens (logged in the Activity Log). Dashboards, team / contractor / management reports and Data Health still count Submitted projects as survey-completed, so their numbers do not change; Submitted is also in the status filters, bulk edit, colours and the KPI drill-downs",
             "Data Assistant: project details now show Project Added On (the project's Create date from the Activity Log) above Last Updated",
             "Reminders: Archived Reminders now open sorted by Date newest to oldest (same-day items by time, latest first) - this is the default each time; the Active list keeps its oldest-due-first order; clicking a column header changes only the view you are in",
@@ -7973,8 +8133,10 @@ html.wdd-unlocked #wddPinLock{display:none}
         let records = [];
         let editingPrj = null;
         let filteredView = [];
-        let sortCol = "Status";
-        let sortDir = "asc";
+        // Default order: the date each project was added (Activity Log "Project Added" date), newest first.
+        // "Added" is a virtual sort key - not a table column - so no header shows the arrow until you click one.
+        let sortCol = "Added";
+        let sortDir = "desc";
         let breakdownSortCol = "count";
         let breakdownSortDir = "desc";
 
@@ -8116,6 +8278,7 @@ html.wdd-unlocked #wddPinLock{display:none}
             if (id === 'ms-records') { msApplyFilters();
                 msRenderDash(); }
             if (id === 'ms-reports') msRenderExportTables();
+            if (id === 'activity-log') { try { wddUpdateArchiveBtn(); } catch (e) {} }
             if (id === 'nhc-dashboard') nhcRenderDash();
             if (id === 'nhc-records') nhcApplyFilters();
             if (id === 'notes') noteRender();
@@ -8159,7 +8322,7 @@ html.wdd-unlocked #wddPinLock{display:none}
                 ]].join(" ").toLowerCase();
                 if (hay.includes(q)) {
                     out.push({ mod: "survey", icon: "📋", tag: "Project", label: "Prj " + (r["Prj Number"] || ""),
-                        sub: [r["Area"], r["Contractor"]].filter(Boolean).join(" · "), id: r["Prj Number"] });
+                        sub: [r["Area"], r["Contractor"]].filter(Boolean).join(" · "), sub2: wddLifecycleSummary(r), id: r["Prj Number"] });
                     n++;
                 }
             }
@@ -8169,8 +8332,9 @@ html.wdd-unlocked #wddPinLock{display:none}
                 if (n >= GLOBAL_SEARCH_MAX_PER_MODULE) break;
                 const hay = QC_FIELD_IDS.map(f => r[f] || "").join(" ").toLowerCase();
                 if (hay.includes(q)) {
+                    const regRec = records.find(x => String(x["Prj Number"] || "").trim().toLowerCase() === String(r.projectNumber || "").trim().toLowerCase());
                     out.push({ mod: "qc", icon: "🧪", tag: "QC", label: "Prj " + (r.projectNumber || ""),
-                        sub: [r.area, r.contractor].filter(Boolean).join(" · "), id: r.id });
+                        sub: [r.area, r.contractor].filter(Boolean).join(" · "), sub2: regRec ? wddLifecycleSummary(regRec) : "", id: r.id });
                     n++;
                 }
             }
@@ -8243,7 +8407,8 @@ html.wdd-unlocked #wddPinLock{display:none}
                 `<div class="gsr-item" data-idx="${i}" data-mod="${r.mod}" data-id="${mgmtEscape(String(r.id))}" onclick="globalSearchOpen('${r.mod}', this.dataset.id)">` +
                 `<span class="gsr-icon">${r.icon}</span>` +
                 `<div class="gsr-text"><div class="gsr-label">${mgmtEscape(r.label)}</div>` +
-                (r.sub ? `<div class="gsr-sub">${mgmtEscape(r.sub)}</div>` : "") + `</div>` +
+                (r.sub ? `<div class="gsr-sub">${mgmtEscape(r.sub)}</div>` : "") +
+                (r.sub2 ? `<div class="gsr-sub" style="color:#0f766e;font-weight:600;">${mgmtEscape(r.sub2)}</div>` : "") + `</div>` +
                 `<span class="gsr-mod-tag">${mgmtEscape(r.tag)}</span></div>`
             ).join("");
             box.style.display = "block";
@@ -8324,9 +8489,9 @@ html.wdd-unlocked #wddPinLock{display:none}
         function globalSearchModMeta(mod) {
             const table = {
                 survey: { icon: "📋", label: "Project Details", dateFields: DATE_FIELDS },
-                qc: { icon: "🧪", label: "QC Project Details", dateFields: ["received", "lastSurvey", "qcStart", "qcEnd", "submitted"] },
+                qc: { icon: "🧪", label: "QC Project Details", dateFields: ["received", "receivedFromGis", "lastSurvey", "qcStart", "qcEnd", "submitted", "ewaCommunication", "dateAdded"] },
                 resub: { icon: "🔁", label: "Resubmission Details", dateFields: ["submissionDate", "resubmissionDate", "commDate"] },
-                nhc: { icon: "🏠", label: "NHC Connection Details", dateFields: ["Date"] },
+                nhc: { icon: "🏠", label: "NHC Connection Details", dateFields: ["Date", "Submission Date"] },
                 ms: { icon: "🛠️", label: "Maintenance Job Details", dateFields: MS_DATE_FIELDS },
                 notes: { icon: "🗒️", label: "Note Details", dateFields: ["date"] }
             };
@@ -8530,7 +8695,7 @@ html.wdd-unlocked #wddPinLock{display:none}
                     }).join("");
 
                 const groupLine = fields => fields.filter(k => (parseFloat(rec[k]) || 0) !== 0)
-                    .map(k => `${mgmtEscape(wddFieldLabel(k))}: ${mgmtEscape(String(rec[k]))}`).join("&nbsp;&nbsp;&nbsp;");
+                    .map(k => `<b>${mgmtEscape(wddFieldLabel(k))}:</b> ${mgmtEscape(String(rec[k]))}`).join("&nbsp;&nbsp;&nbsp;");
                 const invGroup = (title, fields) => {
                     const inner = groupLine(fields);
                     return inner ? `<div style="margin-bottom:14px;">
@@ -8543,6 +8708,7 @@ html.wdd-unlocked #wddPinLock{display:none}
 
                 bodyHtml = `<div style="padding:20px 24px;">
                     ${projectLines}
+                    ${wddLifecycleHtml(rec)}
                     ${inventoryHtml ? `<div style="font-weight:800;font-size:15px;margin:20px 0 10px;">Inventory Details</div>${inventoryHtml}` : ""}
                 </div>`;
             } else {
@@ -8554,16 +8720,20 @@ html.wdd-unlocked #wddPinLock{display:none}
                 const rowsHtml = visibleKeys.map(k => {
                     let v = rec[k];
                     if (meta.dateFields.indexOf(k) !== -1 && v) v = dmy(v);
+                    v = wddDateText(v); // any other date or time stamp (Last Updated ...) too
                     const RESUB_LABELS = { projectNumber: "Project Number", engineer: "EWA Engineer", submissionDate: "Submission Date (Client)",
                         resubmissionDate: "Resubmission Date", commMode: "Client Communication Mode", commDate: "Communication Date", lastUpdated: "Last Updated", source: "Source" };
-                    const labelText = (mod === "resub" && RESUB_LABELS[k]) || wddFieldLabel(k);
+                    const labelText = (mod === "resub" && RESUB_LABELS[k]) || (mod === "ms" && k === "Surveyor" ? "Engineer" : wddFieldLabel(k));
                     return `<div style="padding:9px 14px;border-bottom:1px solid #f1f5f9;">
                         <div style="font-size:10.5px;font-weight:700;text-transform:uppercase;letter-spacing:.03em;color:#64748b;">${mgmtEscape(labelText)}</div>
                         <div style="font-size:13.5px;color:#0f172a;font-weight:600;margin-top:2px;word-break:break-word;">${mgmtEscape(String(v))}</div>
                     </div>`;
                 }).join("");
+                // A QC record also shows the lifecycle of its project (when the project is in the registry).
+                const qcProject = mod === "qc" ? records.find(x => String(x["Prj Number"] || "").trim().toLowerCase() === String(rec.projectNumber || "").trim().toLowerCase()) : null;
                 bodyHtml = `<div style="display:grid;grid-template-columns:1fr 1fr;">
                     ${rowsHtml || '<div style="padding:16px;color:#64748b;font-size:13px;grid-column:1/-1;">No details available for this record.</div>'}
+                    ${qcProject ? `<div style="grid-column:1/-1;padding:4px 24px 18px;">${wddLifecycleHtml(qcProject)}</div>` : ""}
                 </div>`;
             }
 
@@ -9662,6 +9832,95 @@ html.wdd-unlocked #wddPinLock{display:none}
             return `${p2(d.getDate())}/${p2(d.getMonth()+1)}/${d.getFullYear()}, ${p2(d.getHours())}:${p2(d.getMinutes())}:${p2(d.getSeconds())}`;
         }
 
+        // =====================================================================
+        // GLOBAL DATE FORMAT - dd/mm/yyyy everywhere a date is shown
+        // =====================================================================
+        // Dates are STORED as yyyy-mm-dd (so sorting, filters, imports and backups keep working) and
+        // are SHOWN as dd/mm/yyyy. wddDateText() converts one value, wddDatesInText() converts the
+        // dates inside a longer text (activity log, messages, Excel cells). Both leave everything
+        // that is not a date exactly as it was: project numbers, file names (backup_2026-12-02),
+        // month names ("November 2026") and times.
+        const WDD_MONTH_NUM = { jan: "01", feb: "02", mar: "03", apr: "04", may: "05", jun: "06", jul: "07", aug: "08", sep: "09", oct: "10", nov: "11", dec: "12" };
+        function wddP2(n) { return String(n).padStart(2, "0"); }
+        function wddLocalStamp(iso) { // ISO timestamp with Z / offset -> local dd/mm/yyyy HH:MM
+            const d = new Date(iso);
+            if (isNaN(d)) return iso;
+            return wddP2(d.getDate()) + "/" + wddP2(d.getMonth() + 1) + "/" + d.getFullYear() + " " + wddP2(d.getHours()) + ":" + wddP2(d.getMinutes());
+        }
+        const WDD_RE_ISO_TS = /\b\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2})?(?:\.\d+)?(?:Z|[+-]\d{2}:?\d{2})/g;
+        const WDD_RE_ISO = /(?<![\w\-\/.])(\d{4})-(\d{2})-(\d{2})(?![\w\-\/]|\.\d)/g;
+        const WDD_RE_MONTHNAME = /(?<![\w\/.\-])(\d{1,2}) (Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec) (\d{4})(?![\w\/\-])/g;
+        function wddDatesInText(text) {
+            if (typeof text !== "string" || text.length < 8) return text;
+            return text
+                .replace(WDD_RE_ISO_TS, m => wddLocalStamp(m))
+                .replace(WDD_RE_ISO, (m, y, mo, d) => (+mo >= 1 && +mo <= 12 && +d >= 1 && +d <= 31) ? d + "/" + mo + "/" + y : m)
+                .replace(WDD_RE_MONTHNAME, (m, d, mon, y) => wddP2(d) + "/" + WDD_MONTH_NUM[mon.toLowerCase()] + "/" + y);
+        }
+        function wddDateText(v) { return typeof v === "string" ? wddDatesInText(v) : v; }
+
+        // Safety net: whatever screen, popup, tooltip or message ends up showing a yyyy-mm-dd date
+        // (or "02 Dec 2026") is turned into dd/mm/yyyy as it appears. Inputs, text boxes, code and
+        // the stored data are never touched.
+        (function () {
+            var SKIP = { SCRIPT: 1, STYLE: 1, TEXTAREA: 1, INPUT: 1, SELECT: 1, NOSCRIPT: 1, CODE: 1, PRE: 1 };
+            var QUICK = /\d{4}-\d{2}-\d{2}|\d{1,2} (?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec) \d{4}/;
+            function skipped(el) {
+                for (; el && el !== document.body; el = el.parentElement) {
+                    if (SKIP[el.tagName] || el.isContentEditable || (el.hasAttribute && el.hasAttribute("data-keep-iso"))) return true;
+                }
+                return false;
+            }
+            function fixText(n) {
+                var t = n.nodeValue;
+                if (!t || t.length < 8 || !QUICK.test(t)) return;
+                var r = wddDatesInText(t);
+                if (r !== t) n.nodeValue = r;
+            }
+            function fixTitle(el) {
+                var t = el.getAttribute && el.getAttribute("title");
+                if (t && QUICK.test(t)) { var r = wddDatesInText(t); if (r !== t) el.setAttribute("title", r); }
+            }
+            function scan(root) {
+                if (!root) return;
+                if (root.nodeType === 3) { if (!skipped(root.parentElement)) fixText(root); return; }
+                if (root.nodeType !== 1 || SKIP[root.tagName]) return;
+                if (skipped(root)) return;
+                fixTitle(root);
+                var tw = document.createTreeWalker(root, NodeFilter.SHOW_TEXT | NodeFilter.SHOW_ELEMENT, null), n;
+                while ((n = tw.nextNode())) {
+                    if (n.nodeType === 1) { if (SKIP[n.tagName]) { /* its text is skipped below */ } fixTitle(n); continue; }
+                    if (!skipped(n.parentElement)) fixText(n);
+                }
+            }
+            var pending = [], queued = false;
+            function flush() {
+                queued = false;
+                var list = pending; pending = [];
+                for (var i = 0; i < list.length; i++) { try { scan(list[i]); } catch (e) {} }
+            }
+            function queue(node) {
+                pending.push(node);
+                if (!queued) { queued = true; (window.requestAnimationFrame || setTimeout)(flush); }
+            }
+            function start() {
+                if (!document.body) return;
+                try { scan(document.body); } catch (e) {}
+                new MutationObserver(function (muts) {
+                    for (var i = 0; i < muts.length; i++) {
+                        var m = muts[i];
+                        if (m.type === "characterData") queue(m.target);
+                        else for (var j = 0; j < m.addedNodes.length; j++) queue(m.addedNodes[j]);
+                    }
+                }).observe(document.body, { childList: true, subtree: true, characterData: true });
+            }
+            if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start); else start();
+            // pop-up messages (alert / confirm) get the same treatment
+            var nativeAlert = window.alert, nativeConfirm = window.confirm;
+            window.alert = function (m) { return nativeAlert.call(window, wddDatesInText(String(m == null ? "" : m))); };
+            window.confirm = function (m) { return nativeConfirm.call(window, wddDatesInText(String(m == null ? "" : m))); };
+        })();
+
         // Native <input type="date"> pickers accept and display typed dates
         // in the BROWSER's own locale format — not necessarily this app's
         // DD/MM/YYYY convention. On a browser set to a US locale, typing
@@ -10030,11 +10289,161 @@ html.wdd-unlocked #wddPinLock{display:none}
             } catch (e2) {}
         }
 
+        // =====================================================================
+        // PROJECT LIFECYCLE DATES - Project Added / Survey Completed / QC Completed / Submitted to
+        // the Client / Closed. One engine used by the Data Assistant, the Global Search results and
+        // the project Details window.
+        // Which date is used for each stage (only real dates - nothing is guessed):
+        //   Project Added            -> the project's Create entry in the Activity Log (blank if there is none)
+        //   Survey Completed         -> the project's own Last Survey date
+        //   QC Completed             -> the QC record's own QC End date
+        //   Submitted to the Client  -> the project's own Submission Date
+        //   Closed                   -> the Activity Log entry that set Closed / Approved YES (blank if none)
+        // The log only keeps its newest 5000 entries, so the Added / Closed dates found are also kept in a
+        // small cache (wdd_lifecycle_cache) and are not lost when old log entries drop off.
+        // =====================================================================
+        const WDD_LC_KEY = "wdd_lifecycle_cache";
+        const WDD_LC_FIELDS = ["added", "survey", "qc", "submitted", "closed"];
+        let wddLcIndex = null, wddLcLogLen = -1;
+
+        // ---- Activity Log archive: the log shows the newest 5000 entries; older ones move here ----
+        const WDD_AL_ARCHIVE_KEY = "wdd_activity_archive";
+        function wddReadActivityArchive() { try { return JSON.parse(localStorage.getItem(WDD_AL_ARCHIVE_KEY) || "[]") || []; } catch (e) { return []; } }
+        function wddArchiveActivity(entries) {
+            if (!entries || !entries.length) return;
+            const arch = wddReadActivityArchive(), seen = new Set(arch.map(e => e.id));
+            entries.forEach(e => { if (!seen.has(e.id)) arch.push(e); });
+            try { localStorage.setItem(WDD_AL_ARCHIVE_KEY, JSON.stringify(arch)); }
+            catch (err) { try { showAutoBackupToast("⚠️ The Activity Log archive is full - open the Activity Log page and download it."); } catch (e) {} }
+        }
+        function wddUpdateArchiveBtn() {
+            const b = document.getElementById("alArchiveBtn"); if (!b) return;
+            const n = wddReadActivityArchive().length;
+            b.style.display = n ? "" : "none"; b.textContent = "📦 Archive (" + n.toLocaleString() + ")";
+        }
+        async function wddDownloadActivityArchive() {
+            const arch = wddReadActivityArchive().sort((a, b) => String(b.ts).localeCompare(String(a.ts)));
+            const rows = arch.map(e => [new Date(e.ts).toLocaleString("en-GB"), e.module || "", e.action || "", e.record || "", e.prevValues || "", e.newValues || "", e.status || ""]);
+            await wddExportStyledXlsx("Activity_Log_Archive_" + wddLocalDateISO(new Date()) + ".xlsx", ["Date/Time", "Module", "Action", "Record", "Previous Values", "Updated Values", "Status"], rows);
+        }
+        window.wddDownloadActivityArchive = wddDownloadActivityArchive;
+
+        function wddLcParse(str) { // "Status: Completed; Submission Date: 2026-11-23" -> { status: "Completed", ... }
+            const m = {};
+            String(str || "").split(/;\s+/).forEach(part => {
+                const i = part.indexOf(": ");
+                if (i > 0) m[part.slice(0, i).trim().toLowerCase()] = part.slice(i + 2).trim();
+            });
+            return m;
+        }
+        function wddLcBuild(force) {
+            if (!force && wddLcIndex && wddLcLogLen === activityLog.length) return wddLcIndex;
+            let cache = {};
+            try { cache = JSON.parse(localStorage.getItem(WDD_LC_KEY) || "{}") || {}; } catch (e) { cache = {}; }
+            const idx = {};
+            const get = k => idx[k] || (idx[k] = {});
+            const setMin = (o, f, t) => { if (o[f] === undefined || t < o[f]) o[f] = t; };
+            const filled = v => v !== undefined && v !== "" && v !== "(blank)";
+            activityLog.slice().sort((a, b) => String(a.ts).localeCompare(String(b.ts))).forEach(a => {
+                const t = Date.parse(a.ts); if (isNaN(t)) return;
+                const isReg = a.module === "Project Registry", isQc = a.module === "QC Projects";
+                if (!isReg && !isQc) return;
+                String(a.record || "").split(/\s*,\s*/).forEach(raw => {
+                    const k = raw.trim().toUpperCase(); if (!k) return;
+                    if (isReg) {
+                        if (a.action === "Delete") { delete idx[k]; delete cache[k]; return; } // gone: a re-added project starts fresh
+                        if (a.action === "Create") { get(k).added = t; return; }                   // latest Create wins
+                        if (a.action === "Update") {
+                            const nv = wddLcParse(a.newValues), st = nv["status"], o = get(k);
+                            if (st === "Completed" || st === "Submitted" || st === "Closed") setMin(o, "survey", t);
+                            if (st === "Submitted" || filled(nv["submission date"])) setMin(o, "submitted", t);
+                            if (st === "Closed" || String(nv["approved"] || "").toUpperCase() === "YES") setMin(o, "closed", t);
+                        }
+                    } else if (a.action === "Update") {
+                        const nv = wddLcParse(a.newValues);
+                        if (nv["status"] === "Completed" || filled(nv["qcend"])) setMin(get(k), "qc", t);
+                    }
+                });
+            });
+            let changed = false;
+            Object.keys(idx).forEach(k => {
+                const c = cache[k] || (cache[k] = {});
+                WDD_LC_FIELDS.forEach(f => { if (idx[k][f] !== undefined && c[f] !== idx[k][f]) { c[f] = idx[k][f]; changed = true; } });
+            });
+            Object.keys(cache).forEach(k => { // a date from before the project was (re-)added cannot belong to it
+                const c = cache[k];
+                if (c.added !== undefined) WDD_LC_FIELDS.forEach(f => { if (f !== "added" && c[f] !== undefined && c[f] < c.added) { delete c[f]; changed = true; } });
+            });
+            if (changed) { try { localStorage.setItem(WDD_LC_KEY, JSON.stringify(cache)); } catch (e) {} }
+            wddLcIndex = cache; wddLcLogLen = activityLog.length;
+            return cache;
+        }
+        function wddLifecycleRefresh() { try { wddLcBuild(true); } catch (e) { console.warn("lifecycle cache", e); } }
+        window.wddLifecycleRefresh = wddLifecycleRefresh;
+
+        function wddLcRecDate(v) { // "2026-11-23" -> local noon of that day (ms), or null
+            const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(v || "").trim());
+            return m ? new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]), 12).getTime() : null;
+        }
+        function wddLcFmt(ms) {
+            const d = new Date(ms);
+            return String(d.getDate()).padStart(2, "0") + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + d.getFullYear();
+        }
+        // Steps for one registry project: [{ key, label, state: done | pending | missing | none, ms, text }]
+        function wddProjectLifecycle(rec) {
+            const prj = String(rec["Prj Number"] || "").trim();
+            const ix = wddLcBuild()[prj.toUpperCase()] || {};
+            const qc = (typeof qcRecords !== "undefined" ? qcRecords : []).find(r => String(r.projectNumber || "").trim().toLowerCase() === prj.toLowerCase());
+            const st = normalizeStatusValue(rec["Status"]);
+            const closed = st === "Closed" || String(rec["Approved"] || "").trim().toUpperCase() === "YES";
+            const subRec = wddLcRecDate(rec["Submission Date"]);
+            const surveyDone = wddSurveyDone(st) || closed;
+            const submittedDone = !!String(rec["Submission Date"] || "").trim() || st === "Submitted" || closed;
+            const qcDone = !!qc && String(qc.status || "") === "Completed";
+            const mk = (key, label, reached, ms, pendingText) => ({
+                key, label, ms: ms || null,
+                state: !reached ? (pendingText === "No QC record" ? "none" : "pending") : (ms ? "done" : "missing"),
+                text: !reached ? pendingText : (ms ? wddLcFmt(ms) : "\u2014")
+            });
+            return [
+                mk("added", "Project Added", true, ix.added || null, ""),
+                mk("survey", "Survey Completed", surveyDone, wddLcRecDate(rec["Last Survey"]), "Pending"),
+                mk("qc", "QC Completed", qcDone, qc ? wddLcRecDate(qc.qcEnd) : null, qc ? "Pending" : "No QC record"),
+                mk("submitted", "Submitted to the Client", submittedDone, subRec, "Pending"),
+                mk("closed", "Closed", closed, ix.closed, "Pending")
+            ];
+        }
+        function wddLifecycleLines(rec) { // plain-text lines for the Data Assistant
+            return wddProjectLifecycle(rec).map(s => s.label + ": " + s.text);
+        }
+        function wddLifecycleSummary(rec) { // one short line for the Global Search result list
+            const short = { added: "Added", survey: "Surveyed", qc: "QC", submitted: "Submitted", closed: "Closed" };
+            return wddProjectLifecycle(rec).filter(s => s.state === "done").map(s => short[s.key] + " " + s.text).join(" · ");
+        }
+        function wddLifecycleHtml(rec) { // timeline block for the Details window
+            const color = { done: "#16a34a", pending: "#cbd5e1", missing: "#f59e0b", none: "#e2e8f0" };
+            const rows = wddProjectLifecycle(rec).map(s => `<div style="position:relative;padding:0 0 11px 20px;">
+                    <span style="position:absolute;left:-7px;top:3px;width:12px;height:12px;border-radius:50%;background:${color[s.state]};border:2px solid #fff;box-shadow:0 0 0 1px ${color[s.state]};"></span>
+                    <div style="display:flex;justify-content:space-between;gap:14px;font-size:13.5px;">
+                        <b style="color:#0f172a;">${mgmtEscape(s.label)}</b>
+                        <span style="font-weight:${s.state === "done" ? 700 : 500};color:${s.state === "done" ? "#0f172a" : s.state === "missing" ? "#b45309" : "#94a3b8"};">${mgmtEscape(s.text)}</span>
+                    </div></div>`).join("");
+            return `<div style="font-weight:800;font-size:15px;margin:20px 0 10px;">Project Lifecycle</div>
+                <div style="border-left:2px solid #e2e8f0;margin-left:7px;">${rows}</div>
+                <div style="font-size:11px;color:#94a3b8;margin-top:2px;">Project Added and Closed come from the Activity Log; Survey, QC and Submitted use the project's own dates (Last Survey, QC End, Submission Date). A dash means no date is recorded.</div>`;
+        }
+        window.wddLifecycleLines = wddLifecycleLines; window.wddLifecycleSummary = wddLifecycleSummary; window.wddProjectLifecycle = wddProjectLifecycle;
+
         function saveActivityLogFull() {
             try {
                 // Cap so this can't grow the localStorage quota unbounded over
                 // months of use — keeps the most recent 5000 entries.
-                if (activityLog.length > 5000) activityLog = activityLog.slice(activityLog.length - 5000);
+                if (activityLog.length > 5000) {
+                    try { wddLcBuild(true); } catch (e) {} // keep the lifecycle dates of entries that are about to drop off
+                    const dropped = activityLog.slice(0, activityLog.length - 5000);
+                    try { wddArchiveActivity(dropped); } catch (e) {} // keep the old entries instead of deleting them
+                    activityLog = activityLog.slice(activityLog.length - 5000);
+                }
                 localStorage.setItem("wdd_activity_log_full", JSON.stringify(activityLog));
                 return true;
             } catch (e) { return false; }
@@ -10238,17 +10647,31 @@ html.wdd-unlocked #wddPinLock{display:none}
 
         function alBuildRows() {
             const q = (document.getElementById("alBuildSearch")?.value || "").trim().toLowerCase();
-            const rows = activityLog.filter(isBuildLogEntry).map(a => {
+            const rows0 = activityLog.filter(isBuildLogEntry).map(a => {
                 let ver = a.buildVersion || "", num = a.buildNumber || "", when = a.buildTimestamp || "";
                 const m = String(a.record || "").match(/App build (?:updated|initialized): (\S+) \(Build ([^,]+), (.*?)\)(?: |$)/);
                 if (m) { ver = ver || m[1]; num = num || m[2]; when = when || m[3]; }
                 return { ts: a.ts, version: ver, build: num, built: when, changes: String(a.newValues || "") };
             });
+            // One row per build, ordered by BUILD NUMBER (not by when it was opened): opening an older copy
+            // after a newer one - or the same build again - must not reorder the list or move its change
+            // notes to the wrong build. "Loaded On" keeps the first time that build was opened.
+            const byBuild = new Map();
+            rows0.slice().sort((x, y) => new Date(x.ts).getTime() - new Date(y.ts).getTime()).forEach(r => {
+                const k = r.build || ("ts:" + r.ts), prev = byBuild.get(k);
+                if (!prev) byBuild.set(k, r); else if (r.changes.length > prev.changes.length) prev.changes = r.changes;
+            });
+            const rows = Array.from(byBuild.values());
+            const bcmp = (x, y) => {
+                const a = parseFloat(x.build), b = parseFloat(y.build);
+                if (isFinite(a) && isFinite(b) && a !== b) return a - b;
+                return new Date(x.ts).getTime() - new Date(y.ts).getTime();
+            };
             // Every build's saved change list also carried the earlier builds' items, so
             // list each change only under the first (oldest) build that has it.
             const norm = l => l.replace(/^\s*[\u2022\-*]\s*/, "").trim();
             const seen = new Set();
-            rows.sort((x, y) => new Date(x.ts).getTime() - new Date(y.ts).getTime());
+            rows.sort(bcmp); // oldest build first, so each change is listed under the first build that has it
             rows.forEach(r => {
                 const fresh = r.changes.split("\n").filter(l => l.trim()).filter(l => {
                     const k = norm(l);
@@ -10258,7 +10681,7 @@ html.wdd-unlocked #wddPinLock{display:none}
                 });
                 r.changes = fresh.join("\n");
             });
-            rows.sort((x, y) => new Date(y.ts).getTime() - new Date(x.ts).getTime());
+            rows.sort((x, y) => bcmp(y, x)); // newest build first
             return q ? rows.filter(r => (r.version + " " + r.build + " " + r.changes).toLowerCase().includes(q)) : rows;
         }
         function alBuildRender() {
@@ -10429,7 +10852,7 @@ html.wdd-unlocked #wddPinLock{display:none}
         function formatUpdateTime(iso) {
             const d = new Date(iso);
             if (isNaN(d.getTime())) return null;
-            const dateStr = d.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' });
+            const dateStr = d.toLocaleDateString('en-GB', { day: '2-digit', month: '2-digit', year: 'numeric' });
             const timeStr = d.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
             return dateStr + ", " + timeStr;
         }
@@ -10470,7 +10893,7 @@ html.wdd-unlocked #wddPinLock{display:none}
                 latest = new Date(iso);
                 renderModuleUpdateBadge('survey');
             }
-            const dateStr = latest.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' });
+            const dateStr = latest.toLocaleDateString('en-GB', { day: '2-digit', month: '2-digit', year: 'numeric' });
             const timeStr = latest.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
             el.textContent = "Last update: " + dateStr + ", " + timeStr;
         }
@@ -10712,6 +11135,33 @@ html.wdd-unlocked #wddPinLock{display:none}
                     div.appendChild(tr);
                 }
 
+                // Triple-click on a cell, or a drag that starts at the very end of the previous cell
+                // or stops at the very start of the next one, makes the selection TOUCH a neighbouring
+                // cell without selecting any of its text. That neighbour was still copied - as an
+                // empty cell - and pasted as a leading / trailing TAB: blank space in Notepad or a
+                // search box, a shifted column in Excel. A first / last cell that has text of its own
+                // but none of it inside the selection is dropped here.
+                try {
+                    const cellOf = (node) => { const el = node.nodeType === 1 ? node : node.parentElement; return el ? el.closest('td,th') : null; };
+                    const selectedIn = (cell) => {
+                        const r = document.createRange();
+                        const len = cell.childNodes.length;
+                        const a = range.comparePoint(cell, 0) < 0 ? [range.startContainer, range.startOffset] : [cell, 0];
+                        const b = range.comparePoint(cell, len) > 0 ? [range.endContainer, range.endOffset] : [cell, len];
+                        r.setStart(a[0], a[1]); r.setEnd(b[0], b[1]);
+                        return r.toString().replace(/[\s\u00A0\u200B-\u200F\u2060\uFEFF]+/g, '');
+                    };
+                    const touchesOnly = (cell) => !!cell && cell.textContent.replace(/[\s\u00A0\u200B-\u200F\u2060\uFEFF]+/g, '') !== '' && selectedIn(cell) === '';
+                    const startCell = cellOf(range.startContainer), endCell = cellOf(range.endContainer);
+                    if (startCell && endCell && startCell !== endCell) {
+                        const cl = Array.from(div.querySelectorAll('td,th'));
+                        const dropFirst = touchesOnly(startCell), dropLast = touchesOnly(endCell);
+                        if (dropLast && cl.length) cl[cl.length - 1].remove();
+                        if (dropFirst && cl.length && !(dropLast && cl.length === 1)) cl[0].remove();
+                        div.querySelectorAll('tr').forEach(tr => { if (!tr.children.length) tr.remove(); });
+                    }
+                } catch (err2) { /* keep the cells as they were */ }
+
                 // Leave the row-action controls out of the copy: the Edit
                 // (pencil) / Delete (bin) icon buttons and the row-select
                 // checkboxes are not data, and pasted into Excel they showed up
@@ -10788,17 +11238,31 @@ html.wdd-unlocked #wddPinLock{display:none}
                 }
 
                 const rows = div.querySelectorAll('tr');
-                const plainText = rows.length ?
-                    Array.from(rows).map(tr => Array.from(tr.children)
-                        .map(c => c.textContent.replace(/[\u200B-\u200F\u2060\uFEFF]/g, '').replace(/[\s\u00A0]+/g, ' ').trim()).join('\t')).join('\n') :
-                    div.textContent.replace(/[\u200B-\u200F\u2060\uFEFF]/g, '').replace(/[\s\u00A0]+/g, ' ').trim();
+                const cellText = c => c.textContent.replace(/[\u200B-\u200F\u2060\uFEFF]/g, '').replace(/[\s\u00A0]+/g, ' ').trim();
+                let singleValue = null;
+                let plainText;
+                if (rows.length) {
+                    // Empty cells at the END of a row carry nothing and only paste as stray tabs / empty
+                    // columns, so they are dropped; empty cells in the middle keep the columns aligned.
+                    const grid = Array.from(rows).map(tr => {
+                        const cs = Array.from(tr.children).map(cellText);
+                        while (cs.length && cs[cs.length - 1] === '') cs.pop();
+                        return cs;
+                    });
+                    const filled = [].concat.apply([], grid).filter(x => x !== '');
+                    if (filled.length === 1) singleValue = filled[0]; // one value: paste just the value, no tabs, no line breaks
+                    plainText = grid.map(cs => cs.join('\t')).join('\n').replace(/^\n+|\n+$/g, '');
+                } else {
+                    plainText = div.textContent.replace(/[\u200B-\u200F\u2060\uFEFF]/g, '').replace(/[\s\u00A0]+/g, ' ').trim();
+                }
+                if (singleValue !== null) plainText = singleValue;
 
                 // Only a selection made purely of table cells/rows is safe to hand over as HTML. If it
                 // also swept up cards, headings or filters (dragging past the end of the table), that
                 // markup is full of layout indentation and pastes as big gaps - plain text only then.
                 const onlyTable = Array.from(div.children).every(c => /^(TABLE|THEAD|TBODY|TFOOT|TR|TD|TH)$/.test(c.tagName)) &&
                     !div.querySelector('.card, .card-header, form, h1, h2, h3, h4, label, select, textarea');
-                if (onlyTable) e.clipboardData.setData('text/html', div.innerHTML);
+                if (onlyTable && singleValue === null) e.clipboardData.setData('text/html', div.innerHTML);
                 e.clipboardData.setData('text/plain', onlyTable ? plainText : cleanBlock(plainText));
                 e.preventDefault();
             } catch (err) { /* fall through to the browser's default copy on any error */ }
@@ -11204,6 +11668,16 @@ html.wdd-unlocked #wddPinLock{display:none}
         }
 
         function sortList(list, col, dir) {
+            if (col === "Added") {
+                // Projects with a known added date first (newest to oldest, or oldest to newest for "asc");
+                // projects with no added date keep their existing order at the end.
+                const lc = wddLcBuild();
+                const addedOf = r => { const v = (lc[String(r["Prj Number"] || "").trim().toUpperCase()] || {}).added; return typeof v === "number" ? v : null; };
+                const dated = [], undated = [];
+                list.forEach(r => { (addedOf(r) === null ? undated : dated).push(r); });
+                dated.sort((a, b) => dir === "asc" ? addedOf(a) - addedOf(b) : addedOf(b) - addedOf(a));
+                return dated.concat(undated);
+            }
             const resubSet = col === "Resubmission" ? wddResubProjectSet() : null;
             return [...list].sort((a, b) => {
                 if (resubSet) {
@@ -12601,15 +13075,17 @@ html.wdd-unlocked #wddPinLock{display:none}
             const sum = f => list.reduce((t, r) => t + (Number(r[f]) || 0), 0);
             const projWith = fs => list.filter(r => fs.some(f => (Number(r[f]) || 0) > 0)).length;
             const fmt = (n, count) => count ? fmtCount(n) : fmtNum(n);
-            const hero = (ico, label, value, unit, sub, acc, acc2) =>
+            // Pipe lengths are metres; the same total is also shown in kilometres, in brackets: 1,239,861 m (1,239.86 km)
+            const kmText = m => "(" + (m / 1000).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + " km)";
+            const hero = (ico, label, value, unit, sub, acc, acc2, extra) =>
                 `<div class="inv-hero" style="--acc:${acc};--acc2:${acc2};"><div class="inv-ico">${ico}</div>` +
-                `<div class="inv-lbl">${label}</div><div class="inv-val">${value}<span class="inv-unit">${unit}</span></div>` +
+                `<div class="inv-lbl">${label}</div><div class="inv-val">${value}<span class="inv-unit">${unit}</span>${extra ? `<span class="inv-km">${extra}</span>` : '<span class="inv-km" style="visibility:hidden" aria-hidden="true">&nbsp;</span>'}</div>` +
                 `<div class="inv-sub">${sub}</div></div>`;
             const plural = n => n + " project" + (n === 1 ? "" : "s");
             let heroHtml = hero("📁", "Projects", fmtCount(list.length), "", "of " + fmtCount(records.length) + " in the registry", "#047857", "#6ee7b7");
             const groupTotals = INV_GROUPS.map(g => ({ g, total: g.fields.reduce((t, f) => t + sum(f), 0) }));
             groupTotals.forEach(({ g, total }) => {
-                heroHtml += hero(g.ico, g.title, fmt(total, g.count), g.unit, plural(projWith(g.fields)), g.acc, g.acc2);
+                heroHtml += hero(g.ico, g.title, fmt(total, g.count), g.unit, plural(projWith(g.fields)), g.acc, g.acc2, g.unit === "m" ? kmText(total) : "");
             });
             const mani = sum("Manifold");
             heroHtml += hero("🧩", "Manifolds", fmtCount(mani), "nos", plural(projWith(["Manifold"])), "#e11d48", "#fda4af");
@@ -12624,7 +13100,7 @@ html.wdd-unlocked #wddPinLock{display:none}
                 groupHtml += `<div class="inv-group" style="--acc:${g.acc};--acc2:${g.acc2};">` +
                     `<div class="inv-group-head"><div class="inv-ico">${g.ico}</div><div><div class="inv-gt">${g.title}</div>` +
                     `<div class="inv-gs">${rows.filter(r => r.v > 0).length} of ${rows.length} sizes in use</div></div>` +
-                    `<div class="inv-gtotal">${fmt(total, g.count)}<small>${g.unit === "m" ? "METRES" : "NOS"} · GRAND TOTAL</small></div></div>` +
+                    `<div class="inv-gtotal">${fmt(total, g.count)}<small>${g.unit === "m" ? "METRES " + kmText(total) : "NOS"} · GRAND TOTAL</small></div></div>` +
                     (body || '<div class="inv-empty">No quantities recorded</div>') + `</div>`;
             });
             wrap.innerHTML = `<div class="inv-kpi-title"><b>Inventory Dashboard</b><span>${plural(list.length)} shown below · follows the filters above</span></div>` +
@@ -14063,7 +14539,7 @@ html.wdd-unlocked #wddPinLock{display:none}
         function toCSVRow(arr) {
             return arr.map(v => {
                 if (v === undefined || v === null) return '';
-                v = String(v);
+                v = wddDatesInText(String(v));
                 if (v.includes(',') || v.includes('"') || v.includes('\n')) {
                     v = '"' + v.replace(/"/g, '""') + '"';
                 }
@@ -14087,6 +14563,8 @@ html.wdd-unlocked #wddPinLock{display:none}
         const WDD_XLSX_ID_COLS = new Set(["Prj Number", "Project Number"]);
         function wddXlsxValue(v, headerName, textCols) {
             if (typeof v !== "string") return v;
+            const dv = wddDatesInText(v); // yyyy-mm-dd anywhere in the text -> dd/mm/yyyy
+            if (dv !== v) return dv;
             const s = v.trim();
             if (s === "") return v;
             if (textCols && textCols.has(headerName)) {
@@ -14283,6 +14761,173 @@ html.wdd-unlocked #wddPinLock{display:none}
             }
         }
 
+
+        // =====================================================================
+        // INVENTORY (STATISTICS) AS PDF - same sheet as the Excel export, no library needed
+        // =====================================================================
+        // A small built-in PDF writer: A4 pages made of filled rectangles, lines and Helvetica text. It works
+        // offline (the Excel export needs the ExcelJS library from the internet the first time) and the file is
+        // tiny. Character widths below are the Helvetica / Helvetica-Bold metrics for codes 32-255, used to
+        // right-align and centre text exactly. Text outside Latin-1 prints as "?" (the standard PDF fonts
+        // have no other letters).
+        const WDD_PDF_WIDTHS = {
+            r: [278, 278, 355, 556, 556, 889, 667, 191, 333, 333, 389, 584, 278, 333, 278, 278, 556, 556, 556, 556, 556, 556, 556, 556, 556, 556, 278, 278, 584, 584, 584, 556, 1015, 667, 667, 722, 722, 667, 611, 778, 722, 278, 500, 667, 556, 833, 722, 778, 667, 778, 722, 667, 611, 722, 667, 944, 667, 667, 611, 278, 278, 278, 469, 556, 333, 556, 556, 500, 556, 556, 278, 556, 556, 222, 222, 500, 222, 833, 556, 556, 556, 556, 333, 500, 278, 556, 500, 722, 500, 500, 500, 334, 260, 334, 584, 556, 556, 556, 556, 556, 556, 556, 556, 556, 556, 556, 556, 556, 556, 556, 556, 556, 556, 556, 556, 556, 556, 556, 556, 556, 556, 556, 556, 556, 556, 556, 556, 556, 278, 333, 556, 556, 556, 556, 260, 556, 333, 737, 370, 556, 584, 333, 737, 333, 400, 584, 333, 333, 333, 556, 537, 278, 333, 333, 365, 556, 834, 834, 834, 611, 667, 667, 667, 667, 667, 667, 1000, 722, 667, 667, 667, 667, 278, 278, 278, 278, 722, 722, 778, 778, 778, 778, 778, 584, 778, 722, 722, 722, 722, 667, 667, 611, 556, 556, 556, 556, 556, 556, 889, 500, 556, 556, 556, 556, 278, 278, 278, 278, 556, 556, 556, 556, 556, 556, 556, 584, 611, 556, 556, 556, 556, 500, 556, 500],
+            b: [278, 333, 474, 556, 556, 889, 722, 238, 333, 333, 389, 584, 278, 333, 278, 278, 556, 556, 556, 556, 556, 556, 556, 556, 556, 556, 333, 333, 584, 584, 584, 611, 975, 722, 722, 722, 722, 667, 611, 778, 722, 278, 556, 722, 611, 833, 722, 778, 667, 778, 722, 667, 611, 722, 667, 944, 667, 667, 611, 333, 278, 333, 584, 556, 333, 556, 611, 556, 611, 556, 333, 611, 611, 278, 278, 556, 278, 889, 611, 611, 611, 611, 389, 556, 333, 611, 556, 778, 556, 556, 500, 389, 280, 389, 584, 556, 556, 556, 556, 556, 556, 556, 556, 556, 556, 556, 556, 556, 556, 556, 556, 556, 556, 556, 556, 556, 556, 556, 556, 556, 556, 556, 556, 556, 556, 556, 556, 556, 278, 333, 556, 556, 556, 556, 280, 556, 333, 737, 370, 556, 584, 333, 737, 333, 400, 584, 333, 333, 333, 611, 556, 278, 333, 333, 365, 556, 834, 834, 834, 611, 722, 722, 722, 722, 722, 722, 1000, 722, 667, 667, 667, 667, 278, 278, 278, 278, 722, 722, 778, 778, 778, 778, 778, 584, 778, 722, 722, 722, 722, 667, 667, 611, 556, 556, 556, 556, 556, 556, 889, 556, 556, 556, 556, 556, 278, 278, 278, 278, 611, 611, 611, 611, 611, 611, 611, 584, 611, 611, 611, 611, 611, 556, 611, 556]
+        };
+        function wddPdfTextWidth(text, size, bold) {
+            const tbl = WDD_PDF_WIDTHS[bold ? "b" : "r"];
+            let w = 0;
+            for (const ch of String(text)) { const c = ch.charCodeAt(0); w += (c >= 32 && c <= 255) ? tbl[c - 32] : 556; }
+            return w * size / 1000;
+        }
+        function wddPdfRgb(hex) {
+            const n = parseInt(hex.replace("#", ""), 16);
+            return [(n >> 16) & 255, (n >> 8) & 255, n & 255].map(v => (v / 255).toFixed(3)).join(" ");
+        }
+        // curly quotes, dashes, bullet and ellipsis exist in the PDF font (Windows-1252 positions)
+        const WDD_PDF_CP1252 = { "\u2018": 0x91, "\u2019": 0x92, "\u201C": 0x93, "\u201D": 0x94, "\u2013": 0x96, "\u2014": 0x97, "\u2022": 0x95, "\u2026": 0x85 };
+        function wddPdfEsc(text) {
+            return String(text).split("").map(ch => {
+                const c = ch.charCodeAt(0);
+                if (ch === "\\" || ch === "(" || ch === ")") return "\\" + ch;
+                if (c < 32) return " ";
+                if (WDD_PDF_CP1252[ch]) return String.fromCharCode(WDD_PDF_CP1252[ch]);
+                return c > 255 ? "?" : ch;
+            }).join("");
+        }
+        // pages: [{ ops: [string] }]  ->  Uint8Array of a valid PDF file
+        function wddPdfAssemble(pages, pageW, pageH) {
+            let out = "%PDF-1.4\n%\u00E2\u00E3\u00CF\u00D3\n";
+            const offs = [];
+            const add = (id, body) => { offs[id] = out.length; out += id + " 0 obj\n" + body + "\nendobj\n"; };
+            const kids = pages.map((_, i) => (5 + 2 * i) + " 0 R").join(" ");
+            add(1, "<< /Type /Catalog /Pages 2 0 R >>");
+            add(2, "<< /Type /Pages /Kids [" + kids + "] /Count " + pages.length + " >>");
+            add(3, "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>");
+            add(4, "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>");
+            pages.forEach((pg, i) => {
+                const content = pg.ops.join("\n");
+                add(5 + 2 * i, "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 " + pageW + " " + pageH + "] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents " + (6 + 2 * i) + " 0 R >>");
+                add(6 + 2 * i, "<< /Length " + content.length + " >>\nstream\n" + content + "\nendstream");
+            });
+            const total = 5 + 2 * pages.length;
+            const xrefAt = out.length;
+            out += "xref\n0 " + total + "\n0000000000 65535 f \n";
+            for (let id = 1; id < total; id++) out += String(offs[id]).padStart(10, "0") + " 00000 n \n";
+            out += "trailer\n<< /Size " + total + " /Root 1 0 R >>\nstartxref\n" + xrefAt + "\n%%EOF\n";
+            const bytes = new Uint8Array(out.length);
+            for (let i = 0; i < out.length; i++) bytes[i] = out.charCodeAt(i) & 255;
+            return bytes;
+        }
+
+        // The Statistics sheet for one project: title bar, project details (only what the client needs),
+        // and the Ferrules / Main Pipe / Service Pipe / Meter sections with light-grey TOTAL rows.
+        function wddBuildInventoryPdfBytes(r) {
+            const PW = 595.28, PH = 841.89, X0 = 77.64, TW = 440, COLS = [250, 120, 70];
+            const NAVY = "#0d1b2a", LINE = "#bfc7d1", ZEBRA = "#f5f7fa", TOTAL = "#d9d9d9", LABEL = "#eef1f5", INK = "#1e293b", MUTE = "#64748b";
+            const pages = [];
+            let page = null, y = 0;
+            const newPage = () => { page = { ops: [] }; pages.push(page); y = 52; };
+            const frect = (x, top, w, h, hex) => page.ops.push(wddPdfRgb(hex) + " rg " + x.toFixed(2) + " " + (PH - top - h).toFixed(2) + " " + w.toFixed(2) + " " + h.toFixed(2) + " re f");
+            const line = (x1, t1, x2, t2, hex, lw) => page.ops.push(wddPdfRgb(hex) + " RG " + lw + " w " + x1.toFixed(2) + " " + (PH - t1).toFixed(2) + " m " + x2.toFixed(2) + " " + (PH - t2).toFixed(2) + " l S");
+            const box = (x, top, w, h) => { line(x, top, x + w, top, LINE, 0.6); line(x, top + h, x + w, top + h, LINE, 0.6); line(x, top, x, top + h, LINE, 0.6); line(x + w, top, x + w, top + h, LINE, 0.6); };
+            const text = (str, x, baseTop, size, bold, hex, align) => {
+                const wd = wddPdfTextWidth(str, size, bold);
+                const px = align === "right" ? x - wd : align === "center" ? x - wd / 2 : x;
+                page.ops.push("BT /" + (bold ? "F2" : "F1") + " " + size + " Tf " + wddPdfRgb(hex) + " rg " + px.toFixed(2) + " " + (PH - baseTop).toFixed(2) + " Td (" + wddPdfEsc(str) + ") Tj ET");
+            };
+            const need = h => { if (y + h > PH - 62) newPage(); };
+            const fmt = (n, dec) => Number(n).toLocaleString("en-US", { minimumFractionDigits: dec, maximumFractionDigits: dec });
+
+            newPage();
+            // title bar
+            frect(X0, y, TW, 30, NAVY);
+            text("Statistics", X0 + 12, y + 20, 15, true, "#ffffff");
+            y += 30 + 8;
+
+            // project details
+            const details = [["Project Number", r["Prj Number"] || "JOB NUMBER"], ["Area", r["Area"]], ["Contractor", r["Contractor"]],
+                ["Category", r["Category"]], ["Last Survey", r["Last Survey"] ? dmy(r["Last Survey"]) : ""]]
+                .filter(d => d[1] !== undefined && d[1] !== null && String(d[1]).trim() !== "");
+            details.forEach(d => {
+                frect(X0, y, 130, 19, LABEL);
+                box(X0, y, 130, 19); box(X0 + 130, y, TW - 130, 19);
+                text(d[0], X0 + 8, y + 13, 10.5, true, INK);
+                text(String(d[1]), X0 + 138, y + 13, 10.5, d[0] === "Project Number", INK);
+                y += 19;
+            });
+            y += 10;
+
+            const sections = [
+                ["Ferrules Count", FITTING_FIELDS, 0, "nos"],
+                ["Main Pipe Length", MAIN_FIELDS, 2, "m"],
+                ["Service Pipe Length", PIPE_FIELDS, 2, "m"],
+                ["Meter Count", WSP_FIELDS.filter(f => f !== "Manifold"), 0, "nos"]
+            ];
+            sections.forEach(sec => {
+                const [title, fields, dec, unit] = sec;
+                const items = fields.map(f => [f, Number(r[f] || 0)]);
+                const shown = items.filter(it => it[1]);
+                const total = Math.round(items.reduce((t, it) => t + it[1], 0) * 100) / 100;
+                need(22 + 18 + 20); // band + at least one row + total
+                frect(X0, y, TW, 22, NAVY);
+                text(title, X0 + 8, y + 15, 11.5, true, "#ffffff");
+                y += 22;
+                shown.forEach((it, i) => {
+                    need(18 + 20);
+                    if (i % 2 === 1) frect(X0, y, TW, 18, ZEBRA);
+                    COLS.reduce((cx, w) => { box(cx, y, w, 18); return cx + w; }, X0);
+                    text(it[0], X0 + 8, y + 12.5, 10.5, false, INK);
+                    text(fmt(it[1], dec), X0 + COLS[0] + COLS[1] - 8, y + 12.5, 10.5, false, INK, "right");
+                    text(unit, X0 + COLS[0] + COLS[1] + COLS[2] / 2, y + 12.2, 9.5, false, MUTE, "center");
+                    y += 18;
+                });
+                need(20);
+                frect(X0, y, TW, 20, TOTAL);
+                COLS.reduce((cx, w) => { box(cx, y, w, 20); return cx + w; }, X0);
+                line(X0, y, X0 + TW, y, "#64748b", 1.4);
+                text("TOTAL", X0 + 8, y + 13.5, 10.5, true, "#0f172a");
+                text(fmt(total, dec), X0 + COLS[0] + COLS[1] - 8, y + 13.5, 10.5, true, "#0f172a", "right");
+                text(unit, X0 + COLS[0] + COLS[1] + COLS[2] / 2, y + 13.5, 9.5, true, "#0f172a", "center");
+                y += 20 + 10;
+            });
+
+            // footer on every page
+            pages.forEach((pg, i) => {
+                page = pg;
+                line(X0, PH - 44, X0 + TW, PH - 44, LINE, 0.6);
+                text("WDD Survey Operations", X0, PH - 32, 8, false, MUTE);
+                text("Page " + (i + 1) + " of " + pages.length, X0 + TW, PH - 32, 8, false, MUTE, "right");
+            });
+            return wddPdfAssemble(pages, PW, PH);
+        }
+
+        // One PDF per project, same rule as the Excel export: narrow the list to a single project first.
+        async function exportUtilityInventoryPdf() {
+            const list = utilFilteredView.length || utilHasFilters() ? utilFilteredView : records;
+            if (!list || !list.length) {
+                alert("No projects to export. Adjust your filters first.");
+                return;
+            }
+            if (list.length > 1) {
+                alert(`${list.length} projects are currently shown - this downloads one PDF per project.\n\nUse the Project Number search box above to narrow it down to a single project first, then try again.`);
+                const searchBox = document.getElementById("utilSearchPrj");
+                if (searchBox) searchBox.focus();
+                return;
+            }
+            const r = list[0];
+            const blob = new Blob([wddBuildInventoryPdfBytes(r)], { type: "application/pdf" });
+            const a = document.createElement("a");
+            a.href = URL.createObjectURL(blob);
+            const safeName = String(r["Prj Number"] || "project").replace(/[\\/:*?"<>|]/g, "_");
+            a.download = `${safeName}_inventory.pdf`;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(a.href);
+        }
+        window.exportUtilityInventoryPdf = exportUtilityInventoryPdf;
+
         async function exportMpSpSummaryXlsx() {
             const list = utilFilteredView.length || utilHasFilters() ? utilFilteredView : records;
             if (!list || !list.length) {
@@ -14343,7 +14988,7 @@ html.wdd-unlocked #wddPinLock{display:none}
                 });
                 row.getCell("mp").numFmt = NUMFMT;
                 row.getCell("sp").numFmt = NUMFMT;
-                if (r["Last Survey"]) row.getCell("lastSurvey").numFmt = "dd-mm-yyyy";
+                if (r["Last Survey"]) row.getCell("lastSurvey").numFmt = "dd/mm/yyyy";
                 row.eachCell({ includeEmpty: true }, c => { c.border = BORDER; c.alignment = { horizontal: "center", vertical: "middle" }; });
                 LEFT_COLS.forEach(k => { row.getCell(k).alignment = { horizontal: "left", vertical: "middle" }; });
             });
@@ -14388,68 +15033,120 @@ html.wdd-unlocked #wddPinLock{display:none}
 
         async function buildInventoryXlsxForProject(r) {
             const wb = new ExcelJS.Workbook();
-            const ws = wb.addWorksheet("Statistics");
-            const THIN = { style: "thin", color: { argb: "FF000000" } };
+            const ws = wb.addWorksheet("Statistics", {
+                pageSetup: { paperSize: 9, orientation: "portrait", fitToPage: true, fitToWidth: 1, fitToHeight: 0, horizontalCentered: true,
+                    margins: { left: 0.6, right: 0.6, top: 0.7, bottom: 0.8, header: 0.3, footer: 0.4 } },
+                headerFooter: { oddFooter: "&L&8WDD Survey Operations&R&8Page &P of &N" }, // no &D: it prints in the PC's own date order, not dd/mm/yyyy
+                views: [{ showGridLines: false }]
+            });
+            // Clean corporate layout: navy title bar, a project details block, navy section bands,
+            // light-grey zebra rows, a unit column and light-grey TOTAL rows with dark bold text.
+            const NAVY = "FF0D1B2A", GREY_LINE = "FFBFC7D1", ZEBRA = "FFF5F7FA", TOTAL_GREY = "FFD9D9D9", LABEL_GREY = "FFEEF1F5";
+            const THIN = { style: "thin", color: { argb: GREY_LINE } };
             const BORDER = { top: THIN, left: THIN, bottom: THIN, right: THIN };
-            const YELLOW_FILL = { type: "pattern", pattern: "solid", fgColor: { argb: "FFFFFF00" } };
-            const RED_BOLD = { bold: true, color: { argb: "FFFF0000" } };
+            const fill = argb => ({ type: "pattern", pattern: "solid", fgColor: { argb } });
+            const FONT = { name: "Calibri", size: 11, color: { argb: "FF1E293B" } };
 
-            ws.columns = [{ width: 20 }, { width: 18 }];
+            ws.columns = [{ width: 30 }, { width: 18 }, { width: 10 }];
 
-            const titleRow = ws.addRow(["Statistics"]);
-            titleRow.font = { bold: true, size: 12 };
-            ws.addRow([]);
+            // Title bar
+            const titleRow = ws.addRow(["Statistics", "", ""]);
+            ws.mergeCells(titleRow.number, 1, titleRow.number, 3);
+            titleRow.height = 28;
+            const tc = titleRow.getCell(1);
+            tc.fill = fill(NAVY);
+            tc.font = { name: "Calibri", size: 15, bold: true, color: { argb: "FFFFFFFF" } };
+            tc.alignment = { horizontal: "left", vertical: "middle", indent: 1 };
+            ws.addRow([]).height = 6;
 
-            const sectionHeader = (title, align) => {
-                const row = ws.addRow([title, ""]);
-                ws.mergeCells(row.number, 1, row.number, 2);
-                row.font = { bold: true };
-                row.height = 20;
-                row.eachCell({ includeEmpty: true }, c => {
-                    c.border = BORDER;
-                    c.alignment = { horizontal: align || "center", vertical: "middle" };
-                });
+            // Project details block (only the details the project actually has)
+            // Values go into the sheet as real Excel values, not text: a project number that is only digits
+            // (e.g. 7120133) is a number, and the Last Survey date is a real date shown as dd/mm/yyyy -
+            // no "number stored as text" triangles. Anything with letters or a leading zero stays text.
+            const detail = (label, value, kind) => {
+                if (value === undefined || value === null || String(value).trim() === "") return;
+                let cellValue = String(value).trim(), fmt = null;
+                if (kind === "date") {
+                    const dm = /^(\d{4})-(\d{2})-(\d{2})/.exec(cellValue);
+                    if (dm) { cellValue = new Date(Date.UTC(+dm[1], +dm[2] - 1, +dm[3])); fmt = "dd/mm/yyyy"; }
+                } else {
+                    const plain = cellValue.replace(/,/g, "");
+                    if (/^(0|-?[1-9]\d{0,14})(\.\d+)?$/.test(plain)) { cellValue = Number(plain); fmt = Number.isInteger(cellValue) ? "0" : "General"; }
+                }
+                const row = ws.addRow([label, cellValue, ""]);
+                ws.mergeCells(row.number, 2, row.number, 3);
+                row.height = 19;
+                const l = row.getCell(1), v = row.getCell(2);
+                if (fmt) v.numFmt = fmt;
+                l.fill = fill(LABEL_GREY); l.font = { ...FONT, bold: true };
+                v.font = { ...FONT, bold: label === "Project Number" };
+                l.alignment = { horizontal: "left", vertical: "middle", indent: 1 };
+                v.alignment = { horizontal: "left", vertical: "middle", indent: 1 };
+                [1, 2, 3].forEach(c => { row.getCell(c).border = BORDER; });
             };
-            // Fittings/Meters are counts (always whole numbers, per the
-            // Add/Edit Entry restriction); Main/Service Pipe are measured
-            // lengths and can have decimals. Each section applies the
+            detail("Project Number", r["Prj Number"] || "JOB NUMBER");
+            detail("Area", r["Area"]);
+            detail("Contractor", r["Contractor"]);
+            detail("Category", r["Category"]);
+            detail("Last Survey", r["Last Survey"], "date");
+            // This sheet goes to the client: no Team, Status or Generated-on lines.
+            ws.addRow([]).height = 8;
+
+            const sectionBand = title => {
+                const row = ws.addRow([title, "", ""]);
+                ws.mergeCells(row.number, 1, row.number, 3);
+                row.height = 22;
+                const c = row.getCell(1);
+                c.fill = fill(NAVY);
+                c.font = { name: "Calibri", size: 11.5, bold: true, color: { argb: "FFFFFFFF" } };
+                c.alignment = { horizontal: "left", vertical: "middle", indent: 1 };
+            };
+            // Fittings/Meters are counts (always whole numbers, per the Add/Edit Entry restriction);
+            // Main/Service Pipe are measured lengths and can have decimals. Each section applies the
             // matching numFmt, explicitly, to every numeric cell it writes.
-            const fieldRow = (label, value, numFmt) => {
-                const row = ws.addRow([label, Number(value)]);
+            const fieldRow = (label, value, numFmt, unit, zebra) => {
+                const row = ws.addRow([label, Number(value), unit]);
+                row.height = 18;
                 row.getCell(2).numFmt = numFmt;
-                row.eachCell({ includeEmpty: true }, c => {
+                row.eachCell({ includeEmpty: true }, (c, col) => {
                     c.border = BORDER;
-                    c.alignment = { horizontal: "center", vertical: "middle" };
+                    c.font = col === 3 ? { ...FONT, size: 10, color: { argb: "FF64748B" } } : FONT;
+                    if (zebra) c.fill = fill(ZEBRA);
                 });
+                row.getCell(1).alignment = { horizontal: "left", vertical: "middle", indent: 1 };
+                row.getCell(2).alignment = { horizontal: "right", vertical: "middle", indent: 1 };
+                row.getCell(3).alignment = { horizontal: "center", vertical: "middle" };
             };
-            const totalRow = (sum, numFmt) => {
-                const row = ws.addRow(["TOTAL", Number(sum)]);
+            const totalRow = (sum, numFmt, unit) => {
+                const row = ws.addRow(["TOTAL", Number(sum), unit]);
+                row.height = 20;
                 row.getCell(2).numFmt = numFmt;
-                row.eachCell({ includeEmpty: true }, c => {
-                    c.border = BORDER;
-                    c.fill = YELLOW_FILL;
-                    c.font = RED_BOLD;
-                    c.alignment = { horizontal: "center", vertical: "middle" };
+                row.eachCell({ includeEmpty: true }, (c, col) => {
+                    c.border = { ...BORDER, top: { style: "medium", color: { argb: "FF64748B" } } };
+                    c.fill = fill(TOTAL_GREY);
+                    c.font = { name: "Calibri", size: 11, bold: true, color: { argb: "FF0F172A" } };
                 });
+                row.getCell(1).alignment = { horizontal: "left", vertical: "middle", indent: 1 };
+                row.getCell(2).alignment = { horizontal: "right", vertical: "middle", indent: 1 };
+                row.getCell(3).alignment = { horizontal: "center", vertical: "middle" };
             };
-            const section = (title, fields, numFmt) => {
-                sectionHeader(title, "left");
-                let total = 0;
+            const section = (title, fields, numFmt, unit) => {
+                sectionBand(title);
+                let total = 0, n = 0;
                 fields.forEach(f => {
                     const v = Number(r[f] || 0);
                     total += v;
-                    // Skip zero/blank line items entirely - only fields with
-                    // an actual count are listed under each section.
-                    if (v) fieldRow(f, v, numFmt);
+                    // Skip zero/blank line items entirely - only fields with an actual count are listed.
+                    if (v) fieldRow(f, v, numFmt, unit, n++ % 2 === 1);
                 });
-                totalRow(Math.round(total * 100) / 100, numFmt);
+                totalRow(Math.round(total * 100) / 100, numFmt, unit);
+                ws.addRow([]).height = 8;
             };
 
-            sectionHeader(r["Prj Number"] || "JOB NUMBER");
-            section("Ferrules Count", FITTING_FIELDS, "#,##0");
-            section("Main Pipe Length", MAIN_FIELDS, "#,##0.00");
-            section("Service Pipe Length", PIPE_FIELDS, "#,##0.00");
-            section("Meter Count", WSP_FIELDS.filter(f => f !== "Manifold"), "#,##0");
+            section("Ferrules Count", FITTING_FIELDS, "#,##0", "nos");
+            section("Main Pipe Length", MAIN_FIELDS, "#,##0.00", "m");
+            section("Service Pipe Length", PIPE_FIELDS, "#,##0.00", "m");
+            section("Meter Count", WSP_FIELDS.filter(f => f !== "Manifold"), "#,##0", "nos");
 
             const buf = await wb.xlsx.writeBuffer();
             const blob = new Blob([buf], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" });
@@ -16605,7 +17302,7 @@ html.wdd-unlocked #wddPinLock{display:none}
                 <td>${escHtml(c.oldRec.contractor || "")}</td>
                 <td style="text-align:center">${escHtml(c.oldRec.status || "")}</td>
                 <td style="text-align:center">${escHtml(c.oldRec.gisData || "—")}</td>
-                <td style="text-align:center">${escHtml(c.oldRec.submitted || "—")}</td>
+                <td style="text-align:center">${escHtml(dmy(c.oldRec.submitted) || "—")}</td>
                 <td style="text-align:right"><button class="btn btn-primary btn-sm" onclick="qcRenameFixApply(${i})">Merge</button></td></tr>`;
 
             const table = candidates.length ? `<div style="overflow-x:auto;margin:0 22px 10px;"><table style="width:100%;border-collapse:collapse;font-size:12px" class="nhc-hv-table">
@@ -16640,7 +17337,7 @@ html.wdd-unlocked #wddPinLock{display:none}
             const el = document.getElementById("qcRenameFixModal");
             const c = el && el.__candidates && el.__candidates[i];
             if (!c) return;
-            if (!confirm(`Merge "${c.oldRec.projectNumber}" into "${c.newRec.projectNumber}"?\\n\\nKeeps: Status ${c.oldRec.status}, GIS Data ${c.oldRec.gisData || "—"}, Submitted ${c.oldRec.submitted || "—"}.\\nRemoves the blank duplicate under "${c.newRec.projectNumber}".`)) return;
+            if (!confirm(`Merge "${c.oldRec.projectNumber}" into "${c.newRec.projectNumber}"?\\n\\nKeeps: Status ${c.oldRec.status}, GIS Data ${c.oldRec.gisData || "—"}, Submitted ${dmy(c.oldRec.submitted) || "—"}.\\nRemoves the blank duplicate under "${c.newRec.projectNumber}".`)) return;
             const res = qcMergeRenamedQc(c.oldRec.projectNumber, c.newRec.projectNumber);
             alert(res.message);
             if (res.ok) qcFixRenamedProject();
@@ -16653,7 +17350,7 @@ html.wdd-unlocked #wddPinLock{display:none}
             if (!oldPn || !newPn) { alert("Enter both Project Numbers."); return; }
             const oldRec = qcRecords.find(r => String(r.projectNumber || "").toLowerCase() === oldPn.toLowerCase());
             const newRec = qcRecords.find(r => String(r.projectNumber || "").toLowerCase() === newPn.toLowerCase());
-            if (!confirm(`Merge "${oldPn}" into "${newPn}"?` + (oldRec ? `\\n\\nKeeps: Status ${oldRec.status}, GIS Data ${oldRec.gisData || "—"}, Submitted ${oldRec.submitted || "—"}.` : "") +
+            if (!confirm(`Merge "${oldPn}" into "${newPn}"?` + (oldRec ? `\\n\\nKeeps: Status ${oldRec.status}, GIS Data ${oldRec.gisData || "—"}, Submitted ${dmy(oldRec.submitted) || "—"}.` : "") +
                 (newRec ? `\\nRemoves the existing record under "${newPn}" if it's just a blank placeholder.` : ""))) return;
             const res = qcMergeRenamedQc(oldPn, newPn);
             alert(res.message);
@@ -17538,6 +18235,9 @@ html.wdd-unlocked #wddPinLock{display:none}
         // ---------------------------------------------------------------------------------------
         const NHC_SUBMISSION_TRACKING_START = "2026-09-01"; // Submission Date validation starts here - change this one line to move it
         const NHC_SUBMISSION_ALERT_LIMIT = 25;
+        // The Submission filter (Yes / No) looks at records dated from here on. It starts earlier than the
+        // "more than 25 waiting" popup above (NHC_SUBMISSION_TRACKING_START), same start as the popup: 1 Sep 2026.
+        const NHC_SUBMISSION_FILTER_FROM = "2026-09-01";
         let nhcPendingLastCount = null;
 
         function nhcPendingSubmission() {
@@ -17620,6 +18320,22 @@ html.wdd-unlocked #wddPinLock{display:none}
 
         // Opens NHC Records on exactly the records the popup counts. Like the other click-through
         // views it returns to the default view as soon as you leave NHC Records.
+        // Submission = No: list every record without a Submission Date from August 2026 on, in ALL months.
+        // Month and Year normally default to the current month, which would hide everything older, so
+        // they are cleared here (pick a Month or Year afterwards to narrow it down again).
+        function nhcSubmissionFilterChanged() {
+            const sub = document.getElementById("nhcFilterSubmission");
+            if (sub && sub.value === "no") {
+                const hasRange = ((nhcVal("nhcFilterFrom") || "").trim() || (nhcVal("nhcFilterTo") || "").trim() || (nhcVal("nhcFilterSubDate") || "").trim());
+                if (!hasRange) {
+                    const m = document.getElementById("nhcFilterMonth"), y = document.getElementById("nhcFilterYear");
+                    if (m) m.value = "";
+                    if (y) y.value = "";
+                }
+            }
+            nhcApplyFilters();
+        }
+
         function nhcOpenPendingSubmission() {
             try { wddRestoreOpenedFilter(); } catch (e) {}
             showSection("nhc-records", navItemFor("nhc-records"));
@@ -18144,7 +18860,7 @@ html.wdd-unlocked #wddPinLock{display:none}
             // filter to older records would wrongly read "not tracked yet"
             // as "No", so records before that date are left out of the
             // result entirely whenever this filter is actually in use.
-            const NHC_SUBMISSION_FILTER_START = NHC_SUBMISSION_TRACKING_START;
+            const NHC_SUBMISSION_FILTER_START = NHC_SUBMISSION_FILTER_FROM;
             // Search, Meter No and House No are standalone lookups: whenever
             // any of them has a value, they search the ENTIRE dataset by
             // themselves (combined only with each other if more than one is
@@ -19809,7 +20525,22 @@ html.wdd-unlocked #wddPinLock{display:none}
             // Averaging one month against itself is a no-op, so the card
             // only earns its place once the scope actually spans more than
             // one calendar month (multiple months, or a multi-year range).
-            const avgMonthlyCard = monthSet.size > 1 ?
+            // ...and only when the report covers WHOLE months. A date range such as 28/11 to 02/12 (or a
+            // single Submission Date) cuts months in pieces, so an "average per month" would be
+            // misleading; Month / Year selections, a complete-month range (1st to last day) and the
+            // All / whole-year summaries are whole months.
+            const wholeMonths = (() => {
+                if (forceYear || all) return true;
+                const f = (nhcVal("nhcFilterFrom") || "").trim(), t = (nhcVal("nhcFilterTo") || "").trim();
+                if ((nhcVal("nhcFilterSubDate") || "").trim()) return false;
+                if (!f && !t) return true;
+                if (!f || !t) return false;
+                const fm = f.match(/^(\d{4})-(\d{2})-(\d{2})$/), tm = t.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+                if (!fm || !tm) return false;
+                const lastDay = new Date(Number(tm[1]), Number(tm[2]), 0).getDate();
+                return fm[3] === "01" && Number(tm[3]) === lastDay;
+            })();
+            const avgMonthlyCard = (monthSet.size > 1 && wholeMonths) ?
                 `<div class="ps-card"><h4>Avg. Monthly Count</h4><div class="v">${avgMonthly}</div></div>` : "";
             // Monthly NHC count: connections per calendar month for exactly the
             // records in this report (filtered set, or everything for "All").
@@ -19940,13 +20671,15 @@ html.wdd-unlocked #wddPinLock{display:none}
         // MAINTENANCE SURVEY MODULE
         // =====================================================================
         const MS_COLS = ["Month", "Year", "Type", "Area", "Team", "Surveyor", "Requested Person", "Request Date",
-            "Survey Start", "Survey Date", "Contractor", "EWA Submission", "Path", "Details", "Remarks"
+            "Survey Start", "Survey Date", "Contractor", "EWA Submission", "GIS Data", "Path", "Details", "Remarks"
         ];
+        // GIS Data: only YES or NO (default NO). Records saved before this column existed count as NO.
+        function msGisOf(r) { return String((r || {})["GIS Data"] || "").trim().toUpperCase() === "YES" ? "YES" : "NO"; }
         const MS_DATE_FIELDS = ["Request Date", "Survey Start", "Survey Date", "EWA Submission"];
         // Internal data key stays "Survey Date" for backward compatibility with
         // already-saved records; everywhere it's shown to the user it's labelled
         // "Survey End" (paired with the new "Survey Start" field).
-        const MS_COL_LABELS = { "Survey Date": "Survey End" };
+        const MS_COL_LABELS = { "Survey Date": "Survey End", "Surveyor": "Engineer" }; // the data key stays "Surveyor" so saved records keep working
         function msColLabel(c) { return MS_COL_LABELS[c] || c; }
 
         // Same idea as the Project Records date-order flag: Request Date →
@@ -19979,6 +20712,9 @@ html.wdd-unlocked #wddPinLock{display:none}
             msEditingId = null,
             msSortCol = "Survey Date",
             msSortDir = "desc",
+            // false until a column heading is clicked. Until then the Active table (jobs with no Survey End yet)
+            // is listed by Survey Start, oldest to newest; the Completed table keeps Survey End, newest first.
+            msSortUserSet = false,
             msCurrentPath = "";
 
         function msLoad() {
@@ -20000,6 +20736,11 @@ html.wdd-unlocked #wddPinLock{display:none}
                 if (!rec["Survey Start"] && rec["Survey Date"]) {
                     rec["Survey Start"] = rec["Survey Date"];
                     rec["Survey Start Estimated"] = true;
+                    migrated = true;
+                }
+                // GIS Data column added later: every record is YES or NO, default NO.
+                if (rec["GIS Data"] !== "YES" && rec["GIS Data"] !== "NO") {
+                    rec["GIS Data"] = msGisOf(rec);
                     migrated = true;
                 }
             });
@@ -20025,13 +20766,19 @@ html.wdd-unlocked #wddPinLock{display:none}
             const sno = document.createElement("th");
             sno.textContent = "Sno";
             tr.appendChild(sno);
+            const isActiveTable = theadId === "msHeadRow";
+            const eCol = (isActiveTable && !msSortUserSet) ? "Survey Start" : msSortCol;
+            const eDir = (isActiveTable && !msSortUserSet) ? "asc" : msSortDir;
             MS_COLS.forEach(c => {
                 const th = document.createElement("th");
-                th.className = "sortable" + (msSortCol === c ? " sort-active" : "") + (c === "Remarks" ?
+                if (c === "Month") th.style.textAlign = "left";
+                th.className = "sortable" + (eCol === c ? " sort-active" : "") + (c === "Remarks" ?
                     " col-remarks" : "") + (c === "Details" ? " col-ms-details" : "") + (c === "Area" ?
                     " col-ms-area" : "") + (c === "Path" ? " no-print" : "");
-                th.innerHTML = msColLabel(c) + `<span class="sort-arrow">${msSortCol===c?(msSortDir==="asc"?" ▲":" ▼"):" "}</span>`;
+                th.innerHTML = msColLabel(c) + `<span class="sort-arrow">${eCol===c?(eDir==="asc"?" ▲":" ▼"):" "}</span>`;
                 th.onclick = () => {
+                    if (isActiveTable && !msSortUserSet) { msSortCol = "Survey Start"; msSortDir = "asc"; } // continue from what the Active table shows
+                    msSortUserSet = true;
                     msSortDir = (msSortCol === c && msSortDir === "asc") ? "desc" : (msSortCol === c ? "asc" : (
                         c === "Survey Date" ? "desc" : "asc"));
                     msSortCol = c;
@@ -20050,7 +20797,17 @@ html.wdd-unlocked #wddPinLock{display:none}
             msBuildHeaderInto("msHeadRowDone", "msSelAllDone", "msTableBodyDone");
         }
 
-        function msSortFn(list) {
+        function msSortFn(list, activeGroup) {
+            if (activeGroup && !msSortUserSet) {
+                // Active jobs by Survey Start, oldest first; jobs with no Survey Start go last (then by Request Date).
+                return [...list].sort((a, b) => {
+                    const sa = a["Survey Start"] || "", sb = b["Survey Start"] || "";
+                    if (sa && !sb) return -1;
+                    if (!sa && sb) return 1;
+                    if (sa !== sb) return sa.localeCompare(sb);
+                    return String(a["Request Date"] || "").localeCompare(String(b["Request Date"] || ""));
+                });
+            }
             return [...list].sort((a, b) => {
                 let va = a[msSortCol] ?? "",
                     vb = b[msSortCol] ?? "";
@@ -20085,6 +20842,7 @@ html.wdd-unlocked #wddPinLock{display:none}
                 "Survey Date": surveyDate,
                 "Contractor": wddCanonicalContractor(msVal("ms_contractor").trim()),
                 "EWA Submission": msVal("ms_ewa_submission"),
+                "GIS Data": msVal("ms_gis_data") === "YES" ? "YES" : "NO",
                 "Path": msVal("ms_path").trim(),
                 "Details": msVal("ms_details").trim(),
                 "Remarks": msVal("ms_remarks").trim(),
@@ -20132,6 +20890,7 @@ html.wdd-unlocked #wddPinLock{display:none}
             ["ms_type", "ms_area", "ms_team", "ms_surveyor", "ms_requested_person", "ms_contractor",
                 "ms_request_date", "ms_survey_start", "ms_survey_date", "ms_ewa_submission", "ms_path", "ms_details", "ms_remarks"
             ].forEach(id => { const el = document.getElementById(id); if (el) el.value = ""; });
+            const gisSel = document.getElementById("ms_gis_data"); if (gisSel) gisSel.value = "NO"; // default NO
             msEditingId = null;
             const t = document.getElementById("msFormTitle");
             if (t) t.innerHTML = '<span class="icon">➕</span> Add New Maintenance Job';
@@ -20173,6 +20932,7 @@ html.wdd-unlocked #wddPinLock{display:none}
             s("ms_survey_date", r["Survey Date"]);
             s("ms_contractor", r["Contractor"]);
             s("ms_ewa_submission", r["EWA Submission"]);
+            s("ms_gis_data", msGisOf(r));
             s("ms_path", r["Path"]);
             s("ms_details", r["Details"]);
             s("ms_remarks", r["Remarks"]);
@@ -20206,7 +20966,7 @@ html.wdd-unlocked #wddPinLock{display:none}
 
         function msHasFilter() {
             return ["msSearch", "msFilterContractor", "msFilterType", "msFilterTeam", "msFilterSurveyor",
-                    "msFilterRequestedPerson", "msFilterMonth", "msFilterYear"
+                    "msFilterRequestedPerson", "msFilterGisData", "msFilterMonth", "msFilterYear"
                 ]
                 .some(id => (document.getElementById(id)?.value || "").trim());
         }
@@ -20228,6 +20988,7 @@ html.wdd-unlocked #wddPinLock{display:none}
                 team: (msVal("msFilterTeam") || "").trim().toLowerCase(),
                 surveyor: (msVal("msFilterSurveyor") || "").trim().toLowerCase(),
                 reqPerson: (msVal("msFilterRequestedPerson") || "").trim().toLowerCase(),
+                gis: (msVal("msFilterGisData") || "").trim().toUpperCase(),
                 month: (msVal("msFilterMonth") || "").trim(),
                 year: (msVal("msFilterYear") || "").trim(),
                 dataIssuesOnly: !!document.getElementById("msFilterDataIssues")?.checked
@@ -20242,6 +21003,7 @@ html.wdd-unlocked #wddPinLock{display:none}
             if (skip !== "team" && f.team && normalizeTeamValue(r["Team"]).toLowerCase() !== f.team) return false;
             if (skip !== "surveyor" && f.surveyor && (r["Surveyor"] || "").toLowerCase() !== f.surveyor) return false;
             if (skip !== "reqPerson" && f.reqPerson && (r["Requested Person"] || "").toLowerCase() !== f.reqPerson) return false;
+            if (skip !== "gis" && f.gis && msGisOf(r) !== f.gis) return false;
             if (skip !== "month" && f.month && (r["Month"] || "") !== f.month) return false;
             if (skip !== "year" && f.year && String(r["Year"] || "") !== f.year) return false;
             if (f.dataIssuesOnly && !msRecordHasDateAnomaly(r)) return false;
@@ -20267,7 +21029,7 @@ html.wdd-unlocked #wddPinLock{display:none}
                 { id: "msFilterContractor", skip: "contr", get: r => r["Contractor"], all: "All contractors" },
                 { id: "msFilterType", skip: "type", get: r => r["Type"], all: "All Types" },
                 { id: "msFilterTeam", skip: "team", get: r => normalizeTeamValue(r["Team"]), all: "All Teams" },
-                { id: "msFilterSurveyor", skip: "surveyor", get: r => r["Surveyor"], all: "All Surveyors" },
+                { id: "msFilterSurveyor", skip: "surveyor", get: r => r["Surveyor"], all: "All Engineers" },
                 { id: "msFilterRequestedPerson", skip: "reqPerson", get: r => r["Requested Person"], all: "All Requested Persons" },
                 { id: "msFilterMonth", skip: "month", get: r => r["Month"], all: "All Months", months: true },
                 { id: "msFilterYear", skip: "year", get: r => r["Year"], all: "All Years" }
@@ -20307,7 +21069,7 @@ html.wdd-unlocked #wddPinLock{display:none}
 
         function msResetFilters() {
             ["msSearch", "msFilterContractor", "msFilterType", "msFilterTeam", "msFilterSurveyor",
-                "msFilterRequestedPerson"
+                "msFilterRequestedPerson", "msFilterGisData"
             ].forEach(id => {
                 const el = document.getElementById(id); if (el) el.value = "";
             });
@@ -20345,10 +21107,11 @@ html.wdd-unlocked #wddPinLock{display:none}
                         "msFilterContractor").trim());
                     if ((msVal("msFilterType") || "").trim()) parts.push("Type: " + msVal("msFilterType").trim());
                     if ((msVal("msFilterTeam") || "").trim()) parts.push("Team: " + msVal("msFilterTeam").trim());
-                    if ((msVal("msFilterSurveyor") || "").trim()) parts.push("Surveyor: " + msVal(
+                    if ((msVal("msFilterSurveyor") || "").trim()) parts.push("Engineer: " + msVal(
                         "msFilterSurveyor").trim());
                     if ((msVal("msFilterRequestedPerson") || "").trim()) parts.push("Requested Person: " + msVal(
                         "msFilterRequestedPerson").trim());
+                    if ((msVal("msFilterGisData") || "").trim()) parts.push("GIS Data: " + msVal("msFilterGisData").trim());
                     if ((msVal("msFilterMonth") || "").trim()) parts.push(msVal("msFilterMonth").trim());
                     if ((msVal("msFilterYear") || "").trim()) parts.push(msVal("msFilterYear").trim());
                     const bd = document.getElementById("msBannerDetail");
@@ -20382,7 +21145,7 @@ html.wdd-unlocked #wddPinLock{display:none}
                 return;
             }
 
-            msSortFn(list).forEach((r, i) => {
+            msSortFn(list, tbodyId === "msTableBody").forEach((r, i) => {
                 const tr = document.createElement("tr");
                 const chk = document.createElement("td");
                 chk.innerHTML = `<input type="checkbox" class="ms-chk" value="${r.id}" onchange="msOnCheck()">`;
@@ -20418,6 +21181,12 @@ html.wdd-unlocked #wddPinLock{display:none}
                     } else if (c === "Requested Person" || c === "Contractor" || c === "Surveyor") {
                         td.textContent = cleanTrim(r[c]);
                         td.style.textAlign = "left";
+                    } else if (c === "Month") {
+                        td.textContent = cleanTrim(r[c]);
+                        td.style.textAlign = "left";
+                    } else if (c === "GIS Data") {
+                        td.textContent = msGisOf(r);
+                        td.style.textAlign = "center";
                     } else td.textContent = cleanTrim(r[c]);
                     tr.appendChild(td);
                 });
@@ -20594,7 +21363,7 @@ html.wdd-unlocked #wddPinLock{display:none}
                 }
             };
             ["msSearch", "msFilterContractor", "msFilterType", "msFilterTeam", "msFilterSurveyor",
-                "msFilterRequestedPerson", "msFilterMonth", "msFilterYear"].forEach(id => set(id, ""));
+                "msFilterRequestedPerson", "msFilterGisData", "msFilterMonth", "msFilterYear"].forEach(id => set(id, ""));
             const di = document.getElementById("msFilterDataIssues"); if (di) di.checked = false;
             const yrEl = document.getElementById("msExpYear");
             set("msFilterYear", String(crit.year || (yrEl ? yrEl.value : "") || ""));
@@ -20799,7 +21568,7 @@ html.wdd-unlocked #wddPinLock{display:none}
             const list = all ? msRecords : (msFiltered.length || msHasFilter() ? msFiltered : msRecords);
             if (!list.length) { alert("No data."); return; }
             const rows = list.map(r => MS_COLS.map(c => c === "Survey Start" && r[c] && r["Survey Start Estimated"] ?
-                "~" + dmy(r[c]) : MS_DATE_FIELDS.includes(c) ? (r[c] ? dmy(r[c]) : "") : (r[c] || "")));
+                "~" + dmy(r[c]) : MS_DATE_FIELDS.includes(c) ? (r[c] ? dmy(r[c]) : "") : c === "GIS Data" ? msGisOf(r) : (r[c] || "")));
             const fileName = (all ? "Maintenance_All_" : "Maintenance_Filtered_") + todayDateStr() +
                 ".xlsx";
             await wddExportStyledXlsx(fileName, MS_COLS.map(msColLabel), rows);
@@ -20824,13 +21593,14 @@ html.wdd-unlocked #wddPinLock{display:none}
                         "Type": row["Type"] || "",
                         "Area": toProperCase(row["Area"]),
                         "Team": normalizeTeamValue(row["Team"] || ""),
-                        "Surveyor": toProperCase(row["Surveyor"]),
+                        "Surveyor": toProperCase(row["Engineer"] || row["Surveyor"]), // "Engineer" is the current header; "Surveyor" from older exports
                         "Requested Person": toProperCase(row["Requested Person"]),
                         "Request Date": requestDate,
                         "Survey Start": surveyStart,
                         "Survey Date": surveyDate,
                         "Contractor": wddCanonicalContractor(toProperCase(row["Contractor"])),
                         "EWA Submission": ddmmyyyyToISO(row["EWA Submission"] || ""),
+                        "GIS Data": String(row["GIS Data"] || "").trim().toUpperCase() === "YES" ? "YES" : "NO",
                         "Path": row["Path"] || "",
                         "Details": row["Details"] || "",
                         "Remarks": row["Remarks"] || "",
@@ -20932,23 +21702,23 @@ html.wdd-unlocked #wddPinLock{display:none}
                 "Year": "2026", "Month": "September", "Type": "Maintenance", "Area": "Riffa/Al Shamali, Block 934",
                 "Surveyor": "Mohammed Al-Khalifa", "Requested Person": "Mohammed Al-Khalifa",
                 "Request Date": "05/11/2025", "Survey Start": "05/11/2025", "Survey Date": "05/11/2025",
-                "Contractor": "Alpha Constructions", "EWA Submission": "05/11/2025",
+                "Contractor": "Alpha Constructions", "EWA Submission": "05/11/2025", "GIS Data": "YES",
             };
             const MS_FLEX = { "Area": 1.3, "Contractor": 1.2, "Details": 1.8, "Remarks": 1.8 };
             const msCols = [{ label: "Sno", sample: "999" }].concat(PRINT_MS_COLS.map(c => {
-                const label = c === "Survey Date" ? "Survey End" : c;
+                const label = msColLabel(c);
                 const col = { label, sample: MS_SAMPLES[c] };
                 if (MS_FLEX[c]) { col.flex = true; col.weight = MS_FLEX[c]; }
                 return col;
             }));
             const colgroupHtml = wddPrintColWidths(msCols).map(w => `<col style="width:${w}">`).join("");
             const headHtml = `<th${TH_STYLE}>Sno</th>` + PRINT_MS_COLS.map(c =>
-                `<th${TH_STYLE}>${escHtml(c === "Survey Date" ? "Survey End" : c)}</th>`).join("");
+                `<th${TH_STYLE}>${escHtml(msColLabel(c))}</th>`).join("");
             const bodyHtml = sorted.map((r, i) => {
                 const cells = PRINT_MS_COLS.map(c => {
                     const align = LEFT_COLS.has(c) ? "left" : "center";
                     const val = c === "Survey Start" && r[c] && r["Survey Start Estimated"] ? "~" + dmy(r[c]) :
-                        MS_DATE_FIELDS.includes(c) ? (r[c] ? dmy(r[c]) : "") : escHtml(cleanTrim(r[c]));
+                        MS_DATE_FIELDS.includes(c) ? (r[c] ? dmy(r[c]) : "") : c === "GIS Data" ? msGisOf(r) : escHtml(cleanTrim(r[c]));
                     return `<td style="text-align:${align}">${val}</td>`;
                 }).join("");
                 return `<tr><td style="text-align:center">${i + 1}</td>${cells}</tr>`;
@@ -23040,8 +23810,8 @@ html.wdd-unlocked #wddPinLock{display:none}
                 const remarksStr = monthStats[i].count ?
                     `Highest: ${escHtml(monthStats[i].topName)} (${ewtFmtCurrency(monthStats[i].topAmount)})` : "";
                 return `
-                <tr>
-                  <td style="text-align:left;">${EWT_MONTH_NAMES[code]}</td>
+                <tr onclick="ewtShowMonthDetails('${code}')" style="cursor:pointer;" title="Click to see the amount of each person in ${EWT_MONTH_NAMES[code]}">
+                  <td style="text-align:left;font-weight:600;">${EWT_MONTH_NAMES[code]}</td>
                   <td>${monthStats[i].count}</td>
                   <td>${ewtFmtCurrency(monthStats[i].amount)}</td>
                   <td style="color:${color};font-weight:600;">${changeStr}</td>
@@ -23085,6 +23855,9 @@ html.wdd-unlocked #wddPinLock{display:none}
                     maintainAspectRatio: false,
                     animation: false,
                     layout: { padding: { top: 20 } },
+                    // click a month's bar to see each person's amount for that month
+                    onClick: (evt, els) => { if (els && els.length) ewtShowMonthDetails(EWT_MONTH_ORDER[els[0].index]); },
+                    onHover: (evt, els) => { if (evt.native && evt.native.target) evt.native.target.style.cursor = (els && els.length) ? "pointer" : "default"; },
                     plugins: {
                         legend: { display: false },
                         tooltip: {
@@ -23104,6 +23877,75 @@ html.wdd-unlocked #wddPinLock{display:none}
             });
         }
         window.ewtRenderTrend = ewtRenderTrend;
+
+        // Click on a month in the Monthly Trend (table row or chart bar): a window listing every person who has
+        // Extra Time Allowances in that month of the selected year, with the number of entries and the amount of
+        // each (spelling / capital letters of the same name are added together), biggest amount first.
+        function ewtShowMonthDetails(code) {
+            const yearSel = document.getElementById("ewtTrendYear");
+            const yr = yearSel ? yearSel.value : "";
+            const monthName = EWT_MONTH_NAMES[code] || code;
+            const byPerson = new Map();
+            ewtRecords.forEach(r => {
+                if (String(r.year || "") !== String(yr) || r.month !== code) return;
+                const shown = String(r.name || "").trim() || "(no name)";
+                const key = shown.replace(/\s+/g, " ").toLowerCase();
+                if (!byPerson.has(key)) byPerson.set(key, { name: shown, count: 0, amount: 0, remarks: [] });
+                const p = byPerson.get(key);
+                p.count++;
+                p.amount += Number(r.amount || 0);
+                const rm = String(r.remarks || "").trim();
+                if (rm && !p.remarks.includes(rm)) p.remarks.push(rm);
+            });
+            const people = Array.from(byPerson.values()).sort((a, b) => b.amount - a.amount || a.name.localeCompare(b.name));
+            const total = people.reduce((sum, p) => sum + p.amount, 0);
+
+            const old = document.getElementById("wddEwtMonthModal");
+            if (old) old.remove();
+            const el = document.createElement("div");
+            el.id = "wddEwtMonthModal";
+            el.style.cssText = "position:fixed;inset:0;z-index:999999;background:rgba(15,23,42,0.55);" +
+                "display:flex;align-items:center;justify-content:center;font-family:inherit;padding:20px;";
+            const close = "document.getElementById('wddEwtMonthModal').remove();";
+            const hasRemarks = people.some(p => p.remarks.length);
+            const cell = "padding:7px 12px;font-size:13px;";
+            const th = (t, align) => `<th style="padding:7px 12px;text-align:${align || "center"};font-size:10.5px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:#64748b;background:#f8fafc;border-bottom:1px solid #e2e8f0;">${t}</th>`;
+            const rowsHtml = people.map((p, i) => `
+                <tr style="${i % 2 ? "background:#fafbfd;" : ""}">
+                    <td style="${cell}text-align:center;color:#94a3b8;width:34px;">${i + 1}</td>
+                    <td style="${cell}text-align:left;font-weight:600;color:#0f172a;">${escHtml(p.name)}</td>
+                    <td style="${cell}text-align:right;font-weight:700;color:#0f172a;white-space:nowrap;font-variant-numeric:tabular-nums;">${ewtFmtCurrency(p.amount)}</td>
+                    ${hasRemarks ? `<td style="${cell}text-align:left;color:#64748b;font-size:12px;">${escHtml(p.remarks.join(" · "))}</td>` : ""}
+                </tr>`).join("");
+            const body = people.length ? `
+                <table style="width:100%;border-collapse:collapse;">
+                    <thead><tr>${th("#")}${th("Name")}${th("Amount")}${hasRemarks ? th("Remarks") : ""}</tr></thead>
+                    <tbody>${rowsHtml}</tbody>
+                    <tfoot><tr style="background:#eef3fb;">
+                        <td style="padding:8px 12px;border-top:1px solid #cbd5e1;"></td>
+                        <td style="padding:8px 12px;border-top:1px solid #cbd5e1;text-align:left;font-weight:800;font-size:13px;color:#0f172a;font-family:inherit;">Total</td>
+                        <td style="padding:8px 12px;border-top:1px solid #cbd5e1;text-align:right;font-weight:800;font-size:13px;color:#0f172a;white-space:nowrap;font-family:inherit;font-variant-numeric:tabular-nums;">${ewtFmtCurrency(total)}</td>
+                        ${hasRemarks ? '<td style="border-top:1px solid #cbd5e1;"></td>' : ""}
+                    </tr></tfoot>
+                </table>` : `<div style="padding:22px 18px;color:#64748b;font-size:13px;text-align:center;">No Extra Time Allowances recorded for ${escHtml(monthName)} ${escHtml(String(yr))}.</div>`;
+            const sub = people.length ? `${escHtml(monthName)} ${escHtml(String(yr))} · ${people.length} ${people.length === 1 ? "person" : "people"}` : `${escHtml(monthName)} ${escHtml(String(yr))}`;
+            el.innerHTML = `
+                <div style="background:#fff;border-radius:12px;max-width:${hasRemarks ? 560 : 440}px;width:100%;max-height:80vh;display:flex;flex-direction:column;box-shadow:0 18px 48px rgba(15,23,42,.35);overflow:hidden;">
+                    <div style="padding:12px 16px;background:#0d1b2a;color:#fff;display:flex;justify-content:space-between;align-items:center;flex-shrink:0;">
+                        <div>
+                            <div style="font-size:14.5px;font-weight:700;line-height:1.25;">⏱️ Extra Time Allowances</div>
+                            <div style="font-size:11.5px;opacity:.75;margin-top:2px;">${sub}</div>
+                        </div>
+                        <span title="Close" style="cursor:pointer;font-size:16px;line-height:1;opacity:.85;padding:4px 6px;" onclick="${close}">✕</span>
+                    </div>
+                    <div style="overflow-y:auto;">${body}</div>
+                </div>`;
+            // Stays open when the area outside the window is clicked - close it with the cross or Esc.
+            const onKey = e => { if (e.key === "Escape") { el.remove(); document.removeEventListener("keydown", onKey); } };
+            document.addEventListener("keydown", onKey);
+            document.body.appendChild(el);
+        }
+        window.ewtShowMonthDetails = ewtShowMonthDetails;
 
         // Generates a blank CSV with exactly the column headers
         // ewtImportCSV() expects, plus one filled-in example row, so
@@ -23902,7 +24744,8 @@ html.wdd-unlocked #wddPinLock{display:none}
 
         // Months (newest or oldest first); inside a month, oldest request first --
         // the same order the Excel sheet is kept in. S.No restarts each month.
-        function ewaqcGroups(list) {
+        function ewaqcGroups(list, descOverride) {
+            const desc = (typeof descOverride === "boolean") ? descOverride : ewaqcMonthDesc;
             const map = new Map();
             list.forEach(r => {
                 const k = ewaqcMonthKeyOf(r) || "0000-00";
@@ -23910,7 +24753,7 @@ html.wdd-unlocked #wddPinLock{display:none}
                 map.get(k).push(r);
             });
             const keys = Array.from(map.keys()).sort();
-            if (ewaqcMonthDesc) keys.reverse();
+            if (desc) keys.reverse();
             return keys.map(k => {
                 const asc = map.get(k).slice().sort((a, b) =>
                     String(a.reqDate || "").localeCompare(String(b.reqDate || "")) ||
@@ -23918,7 +24761,7 @@ html.wdd-unlocked #wddPinLock{display:none}
                 // S.No stays chronological (1 = first request of the month, as in the Excel sheet)
                 // whichever way the list is sorted, so a request keeps the same number.
                 const no = new Map(asc.map((r, i) => [r.id, i + 1]));
-                const rows = ewaqcMonthDesc ? asc.slice().reverse() : asc;
+                const rows = desc ? asc.slice().reverse() : asc;
                 const total = rows.reduce((s, r) => s + (Number(r.points) || 0), 0);
                 const label = k === "0000-00" ? "No date" : (EWAQC_MONTH_NAMES[parseInt(k.slice(5, 7), 10) - 1] + " -- " + k.slice(0, 4));
                 return { key: k, label, rows, total, no };
@@ -23969,12 +24812,12 @@ html.wdd-unlocked #wddPinLock{display:none}
                     html += `<tr>` +
                         `<td>${g.no.get(r.id)}</td>` +
                         `<td>${escHtml(ewaqcFmtDate(r.reqDate))}</td>` +
-                        `<td style="font-weight:600">${escHtml(r.person || "")}</td>` +
+                        `<td style="font-weight:600;text-align:left;">${escHtml(r.person || "")}</td>` +
                         `<td style="text-align:left;">${escHtml(r.details || "")}</td>` +
                         `<td>${r.points === "" || r.points == null ? "" : escHtml(r.points)}</td>` +
                         `<td>${escHtml(ewaqcFmtDate(r.surveyDate))}</td>` +
                         `<td style="text-align:left;white-space:pre-line;">${escHtml(r.area || "")}</td>` +
-                        `<td>${escHtml(r.engineer || "")}</td>` +
+                        `<td style="text-align:left;">${escHtml(r.engineer || "")}</td>` +
                         `<td>${ewaqcStatusBadge(r.status)}</td>` +
                         `<td>${escHtml(ewaqcFmtDate(r.submission))}</td>` +
                         `<td class="col-remarks" style="text-align:left;">${ewaqcRemarksHtml(r)}</td>` +
@@ -23991,11 +24834,13 @@ html.wdd-unlocked #wddPinLock{display:none}
         const EWAQC_HEADERS = ["Sno", "Date", "Requested Person (EWA)", "Requested Details", "No Points Surveyed",
             "Survey Date", "Area", "MC Engineer", "Status", "Submission", "Remarks", "Path"];
 
-        async function ewaqcExportExcel(all) {
-            const filtered = all === true ? ewaqcRecords.slice() : ewaqcFiltered();
+        async function ewaqcExportExcel() {
+            // Only the records currently shown (after the filters). The sheet is always written
+            // oldest to newest - months and requests inside each month - whatever the on-screen order.
+            const filtered = ewaqcFiltered();
             if (!filtered.length) { alert("No data to export."); return; }
             const rows = [], boundaries = [];
-            ewaqcGroups(filtered).forEach(g => {
+            ewaqcGroups(filtered, false).forEach(g => {
                 rows.push(["", g.label, "", "", "", "", "", "", "", "", "", ""]);
                 g.rows.forEach((r, i) => rows.push([g.no.get(r.id), ewaqcFmtDate(r.reqDate), r.person || "", r.details || "",
                     r.points === "" || r.points == null ? "" : r.points, ewaqcFmtDate(r.surveyDate), r.area || "",
@@ -24980,7 +25825,7 @@ html.wdd-unlocked #wddPinLock{display:none}
                 const granted = await wddFolderPermission(wddFolderBackupHandle, false);
                 wddFolderBackupSetStatus("Folder: " + wddFolderBackupHandle.name + (granted ? " — automatic backup is ON" : " — saved folder found; click RECONNECT SAVED FOLDER to renew permission"), granted ? "#047857" : "#b45309");
                 const last = localStorage.getItem("wdd_folder_backup_last_at");
-                if (status) status.textContent = "Last folder backup: " + (last ? new Date(last).toLocaleString() : "Never");
+                if (status) status.textContent = "Last folder backup: " + (last ? new Date(last).toLocaleString("en-GB") : "Never");
                 if (granted) wddFolderBackupStartTimer();
             } catch (e) { wddFolderBackupSetStatus("Folder backup status unavailable: " + e.message, "#b91c1c"); }
         }
@@ -25047,7 +25892,7 @@ html.wdd-unlocked #wddPinLock{display:none}
                 localStorage.setItem("wdd_folder_backup_last_at", payload.exportedAt);
                 localStorage.setItem("wdd_folder_backup_last_file", filename);
                 wddFolderBackupSetStatus("Folder: " + wddFolderBackupHandle.name + " — automatic backup is ON · full storage snapshot verified", "#047857");
-                const last = document.getElementById("wddFolderBackupLast"); if (last) last.textContent = "Last folder backup: " + new Date(payload.exportedAt).toLocaleString() + " (" + filename + ")";
+                const last = document.getElementById("wddFolderBackupLast"); if (last) last.textContent = "Last folder backup: " + new Date(payload.exportedAt).toLocaleString("en-GB") + " (" + filename + ")";
                 await wddFolderPruneOldBackups();
                 if (!silent) showAutoBackupToast("✅ Full backup saved. Captured " + payload.coverage.localStorageKeys + " local-storage keys and " + payload.coverage.operationsVaultEntries + " IndexedDB entries.");
             } catch (e) {
@@ -25125,20 +25970,20 @@ html.wdd-unlocked #wddPinLock{display:none}
                 const ewtRaw = localStorage.getItem("wdd_ewt_data");
                 const blockMetaRaw = localStorage.getItem("wdd_block_meta");
                 const activityLogRaw = localStorage.getItem("wdd_activity_log_full");
-                const survey = surveyRaw ? JSON.parse(surveyRaw) : [];
-                const nhc = nhcRaw ? JSON.parse(nhcRaw) : [];
-                const maintenance = maintRaw ? JSON.parse(maintRaw) : [];
-                const qc = qcRaw ? JSON.parse(qcRaw) : [];
-                const notes = notesRaw ? JSON.parse(notesRaw) : [];
-                const vacation = vacationRaw ? JSON.parse(vacationRaw) : [];
-                const contacts = contactsRaw ? JSON.parse(contactsRaw) : [];
-                const reminders = remindersRaw ? JSON.parse(remindersRaw) : [];
-                const ewt = ewtRaw ? JSON.parse(ewtRaw) : [];
+                const survey = wddSafeJson(surveyRaw, []);
+                const nhc = wddSafeJson(nhcRaw, []);
+                const maintenance = wddSafeJson(maintRaw, []);
+                const qc = wddSafeJson(qcRaw, []);
+                const notes = wddSafeJson(notesRaw, []);
+                const vacation = wddSafeJson(vacationRaw, []);
+                const contacts = wddSafeJson(contactsRaw, []);
+                const reminders = wddSafeJson(remindersRaw, []);
+                const ewt = wddSafeJson(ewtRaw, []);
                 const remindersCompletedRaw = localStorage.getItem("wdd_reminders_completed_count");
-                const blockMetaBk = blockMetaRaw ? JSON.parse(blockMetaRaw) : {};
-                const activityLogBk = activityLogRaw ? JSON.parse(activityLogRaw) : [];
+                const blockMetaBk = wddSafeJson(blockMetaRaw, {});
+                const activityLogBk = wddSafeJson(activityLogRaw, []);
 
-                if (!survey.length && !nhc.length && !maintenance.length && !qc.length && !notes.length && !vacation.length && !contacts.length && !reminders.length && !ewt.length && !JSON.parse(localStorage.getItem("wdd_ewaqc_data") || "[]").length && !JSON.parse(localStorage.getItem("wdd_resub_data") || "[]").length) {
+                if (!survey.length && !nhc.length && !maintenance.length && !qc.length && !notes.length && !vacation.length && !contacts.length && !reminders.length && !ewt.length && !wddSafeJson(localStorage.getItem("wdd_ewaqc_data"), []).length && !wddSafeJson(localStorage.getItem("wdd_resub_data"), []).length) {
                     localStorage.setItem("wdd_last_autobackup_date", todayKey);
                     return; // nothing to back up yet
                 }
@@ -25375,15 +26220,8 @@ html.wdd-unlocked #wddPinLock{display:none}
             renderDashboard();
             buildFieldPicker();
             updateExportTargetLabel();
-            // Log "Login" once per browser session, not on every refresh —
-            // sessionStorage survives F5 but clears when the tab/window
-            // actually closes, so this reflects real sessions, not reloads.
-            try {
-                if (!sessionStorage.getItem("wdd_session_logged")) {
-                    sessionStorage.setItem("wdd_session_logged", "1");
-                    logActivityEntry("system", "login", "", null, null, "Success");
-                }
-            } catch (e) {}
+            // Logins, locks and unlocks are deliberately NOT written to the Activity Log
+            // (they produced a record for every session and every lock).
         }
         // Each startup step runs independently — if one module fails to
         // initialize for any reason, the rest (and critically, the window.X
@@ -25784,7 +26622,7 @@ html.wdd-unlocked #wddPinLock{display:none}
 
         function mgmtHeader(title, filters) {
             const now = new Date();
-            const stamp = now.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }) +
+            const stamp = now.toLocaleDateString('en-GB', { day: '2-digit', month: '2-digit', year: 'numeric' }) +
                 ' ' + now.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
             const logo = mgmtGetLogo();
             const reportTitle = mgmtGetTitle();
@@ -27119,7 +27957,7 @@ html.wdd-unlocked #wddPinLock{display:none}
         }
         window.mgmtGenerateReport = mgmtGenerateReport;
 
-        function mgmtPrintReport() {
+        async function mgmtPrintReport() {
             if (!mgmtLastReportHtml) return;
             let printHtml = mgmtLastReportHtml;
             mgmtLastReportCharts.forEach(c => {
@@ -27132,6 +27970,13 @@ html.wdd-unlocked #wddPinLock{display:none}
                     '<div class="rp-note">(chart unavailable)</div>');
             });
             document.getElementById("printMgmtReport").innerHTML = printHtml;
+            // The charts reach the print copy as pictures (data URLs). A picture is not loaded the instant it is
+            // inserted, and window.print() does not wait: the logo (small) was ready but the larger chart pictures
+            // were not, so the printed / PDF report showed EMPTY chart boxes. Wait until every picture is decoded.
+            try {
+                const pics = Array.from(document.querySelectorAll("#printMgmtReport img"));
+                await Promise.all(pics.map(im => (im.decode ? im.decode() : Promise.resolve()).catch(() => {})));
+            } catch (e) { /* print anyway */ }
             document.body.classList.add("mrpm");
             // The browser's "Save as PDF" dialog suggests a filename based on
             // document.title, not anything set via a download attribute (this
@@ -27205,15 +28050,28 @@ html.wdd-unlocked #wddPinLock{display:none}
                 const stripped = s.replace(/,/g, "");
                 return /^-?\d+(\.\d+)?$/.test(stripped) ? Number(stripped) : v;
             };
-            if (mgmtLastReportKpis.length) {
+            // The first sheet always carries the report title, report name, period and filters. Reports without
+            // key metrics (Monthly Details, Trend, Work Breakdown, Top & Bottom Performers, Aging) used to get no
+            // such sheet, so their workbook had no title anywhere.
+            {
+                const fl = mgmtGetFilters();
+                const bits = [];
+                if (fl.contractor) bits.push("Contractor: " + fl.contractor);
+                if (fl.category) bits.push("Category: " + fl.category);
+                if (fl.status) bits.push("Status: " + fl.status);
                 const ws = wb.addWorksheet("Summary");
                 ws.addRow([mgmtGetTitle()]).font = { bold: true, size: 14 };
                 ws.addRow([mgmtLastReportTitle + " — generated " + new Date().toLocaleDateString('en-GB')]);
+                ws.addRow(["Period: " + fl.periodLabel + (bits.length ? " · " + bits.join(" · ") : "")]);
                 ws.addRow([]);
-                ws.addRow(["Metric", "Value"]);
-                styleHeader(ws.getRow(4));
-                mgmtLastReportKpis.forEach(k => styleDataRow(ws.addRow([k.label, numOrText(k.value)])));
-                autoWidth(ws, ["Metric", "Value"], mgmtLastReportKpis.map(k => [k.label, k.value]));
+                if (mgmtLastReportKpis.length) {
+                    ws.addRow(["Metric", "Value"]);
+                    styleHeader(ws.getRow(5));
+                    mgmtLastReportKpis.forEach(k => styleDataRow(ws.addRow([k.label, numOrText(k.value)])));
+                    autoWidth(ws, ["Metric", "Value"], mgmtLastReportKpis.map(k => [k.label, k.value]));
+                } else {
+                    ws.getColumn(1).width = 60;
+                }
             }
             // Sheet names must be unique (Excel / ExcelJS reject a repeat, which used to abort the whole
             // export) and at most 31 characters, so a clash gets " (2)", " (3)"... added.
@@ -27281,7 +28139,7 @@ html.wdd-unlocked #wddPinLock{display:none}
             title.addText(mgmtLastReportTitle, { x: 0.5, y: 2.5, w: 9, h: 0.6, fontSize: 18, color: "94A3B8" });
             const filters = mgmtGetFilters();
             title.addText("Period: " + filters.periodLabel, { x: 0.5, y: 3.15, w: 9, h: 0.4, fontSize: 13, color: "CBD5E1" });
-            title.addText("Generated " + new Date().toLocaleDateString('en-GB', { day: '2-digit', month: 'long', year: 'numeric' }),
+            title.addText("Generated " + new Date().toLocaleDateString('en-GB', { day: '2-digit', month: '2-digit', year: 'numeric' }),
                 { x: 0.5, y: 4.9, w: 9, h: 0.4, fontSize: 11, color: "64748B" });
 
             // KPI slides: 12 cards per slide (4 x 3), as many slides as needed. (It used to stop at 9 cards
@@ -27488,7 +28346,7 @@ html.wdd-unlocked #wddPinLock{display:none}
             // Completed — for In Progress or On Hold projects, a blank GIS
             // Data field is normal, not a data quality issue. Closed
             // projects are excluded too — see dhIsClosedProject above.
-            const missing = list.filter(r => wddSurveyDone(r["Status"]) && !dhIsClosedProject(r) &&
+            const missing = list.filter(r => wddSurveyDone(r["Status"]) && !dhIsClosedProject(r) && dhQcCompleted(r) &&
                 (r["GIS Data"] === undefined || r["GIS Data"] === null || r["GIS Data"] === ""));
             return { status: missing.length ? 'warn' : 'ok', count: missing.length,
                 details: missing.slice(0, 10).map(r => dhEscape(r["Prj Number"])) };
@@ -27502,13 +28360,26 @@ html.wdd-unlocked #wddPinLock{display:none}
                 return !isNaN(d.getTime()) && d > now;
             });
             return { status: future.length ? 'warn' : 'ok', count: future.length,
-                details: future.map(r => `${dhEscape(r["Prj Number"])}: Last Survey = ${dhEscape(r["Last Survey"])}`) };
+                details: future.map(r => `${dhEscape(r["Prj Number"])}: Last Survey = ${dhEscape(dmy(r["Last Survey"]))}`) };
+        }
+
+        // The project has QC record(s) in the QC module and every one of them is finished (status Completed,
+        // or a QC End date - the same rule the QC module itself uses). Data Health only reports missing /
+        // zero survey quantities and GIS data for such projects: before QC is complete they are not final.
+        function dhQcCompleted(r) {
+            const key = String(r["Prj Number"] || "").trim().toUpperCase();
+            if (!key) return false;
+            try {
+                const mine = qcRecords.filter(q => String(q.projectNumber || "").trim().toUpperCase() === key);
+                return mine.length > 0 && mine.every(q => q.status === "Completed" || !!String(q.qcEnd || "").trim());
+            } catch (e) { return false; }
         }
 
         function dhCheckUtilityZeros(list) {
             const allUtilFields = [...MAIN_FIELDS, ...PIPE_FIELDS, ...FITTING_FIELDS, ...WSP_FIELDS];
             const allZero = list.filter(r => {
                 if (!wddSurveyDone(r["Status"]) || dhIsClosedProject(r)) return false;
+                if (!dhQcCompleted(r)) return false; // only projects whose QC is Completed are checked
                 const hasAnyField = allUtilFields.some(f => r[f] !== undefined);
                 if (!hasAnyField) return false;
                 return allUtilFields.every(f => (parseFloat(r[f]) || 0) === 0 && r[f] !== '' && r[f] !== undefined);
@@ -27530,6 +28401,7 @@ html.wdd-unlocked #wddPinLock{display:none}
             const allUtilFields = [...MAIN_FIELDS, ...PIPE_FIELDS, ...FITTING_FIELDS, ...WSP_FIELDS];
             const allBlank = list.filter(r => {
                 if (!wddSurveyDone(r["Status"]) || dhIsClosedProject(r)) return false;
+                if (!dhQcCompleted(r)) return false; // only projects whose QC is Completed are checked
                 return allUtilFields.every(f => r[f] === undefined || r[f] === null || r[f] === '');
             });
             return { status: allBlank.length ? 'warn' : 'ok', count: allBlank.length,
@@ -27700,13 +28572,13 @@ html.wdd-unlocked #wddPinLock{display:none}
                     desc: 'GIS Data should only ever be YES, NO, or blank.',
                     run: () => dhCheckInvalidYN(touchedSurvey, 'GIS Data') },
                 { group: 'Project Registry', id: 'pr-gis-missing', icon: '🛰️', title: 'GIS Data left unset',
-                    desc: 'Completed surveys where GIS Data was never touched at all (distinct from "No"). Blank is expected and not flagged for In Progress/On Hold projects.',
+                    desc: 'Completed surveys where GIS Data was never touched at all (distinct from "No"). Blank is expected and not flagged for In Progress/On Hold projects, or for projects whose QC is not Completed.',
                     run: () => dhCheckGisMissing(touchedSurvey) },
                 { group: 'Project Registry', id: 'pr-future-date', icon: '📅', title: 'Future-dated surveys',
                     desc: 'A Last Survey date that hasn\'t happened yet — almost always a data-entry typo.',
                     run: () => dhCheckFutureDates(touchedSurvey) },
                 { group: 'Project Registry', id: 'pr-utility-zero', icon: '0️⃣', title: 'Zero-filled utility fields',
-                    desc: 'Completed surveys where every pipe/meter field is 0 rather than blank.',
+                    desc: 'Completed surveys where every pipe/meter field is 0 rather than blank (only projects whose QC is Completed are listed).',
                     run: () => dhCheckUtilityZeros(touchedSurvey) },
                 { group: 'Project Registry', id: 'pr-blank-received', icon: '🔲', title: 'Blank Received year',
                     desc: 'Records with no intake year recorded at all.',
@@ -27715,7 +28587,7 @@ html.wdd-unlocked #wddPinLock{display:none}
                     desc: 'Informational — project numbers appearing more than once (e.g. multiple meters). Not an error by itself.',
                     run: () => dhCheckMultiRowProjects(touchedSurvey, 'Prj Number') },
                 { group: 'Project Registry', id: 'pr-utility-blank', icon: '🔲', title: 'Completed with no utility quantities',
-                    desc: 'Completed surveys where every pipe/meter field is completely blank (never touched), not just set to 0.',
+                    desc: 'Completed surveys where every pipe/meter field is completely blank (never touched), not just set to 0 (only projects whose QC is Completed are listed).',
                     run: () => dhCheckUtilityBlank(touchedSurvey) },
                 { group: 'Project Registry', id: 'pr-dup-prj-area', icon: '🔁', title: 'Same Prj Number, different Area',
                     desc: 'A project number reused across rows with genuinely different Areas — likely an accidental number reuse rather than a real multi-meter project.',
@@ -27738,7 +28610,7 @@ html.wdd-unlocked #wddPinLock{display:none}
                     run: () => dhCheckMultiRowProjects(touchedNhc, 'Project Number') },
 
                 { group: 'Maintenance Survey', id: 'ms-placeholder', icon: '🏷️', title: 'Placeholder values',
-                    desc: 'Contractor/Area/Surveyor/Requested Person fields containing "NA", "TBD", "-", etc. ("Stakeout" work is exempt from the Contractor check.) Matching for this module is approximate (Type + Area), since Maintenance records have no unique identifying field in the activity log.',
+                    desc: 'Contractor/Area/Engineer/Requested Person fields containing "NA", "TBD", "-", etc. ("Stakeout" work is exempt from the Contractor check.) Matching for this module is approximate (Type + Area), since Maintenance records have no unique identifying field in the activity log.',
                     run: () => dhCheckMsPlaceholders(touchedMs) },
                 { group: 'Maintenance Survey', id: 'ms-blank', icon: '🔲', title: 'Missing key fields',
                     desc: 'Records with a blank Area, or a blank Contractor for anything other than "Stakeout" work. Matching for this module is approximate (Type + Area).',
@@ -27787,7 +28659,7 @@ html.wdd-unlocked #wddPinLock{display:none}
             results.forEach(r => { (groups[r.group] = groups[r.group] || []).push(r); });
 
             const now = new Date();
-            const stamp = now.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }) + ' ' +
+            const stamp = now.toLocaleDateString('en-GB', { day: '2-digit', month: '2-digit', year: 'numeric' }) + ' ' +
                 now.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
 
             const touchedSurveyCount = dhFilterTouched(records, 'survey', r => r["Prj Number"]).length;
@@ -27944,6 +28816,7 @@ html.wdd-unlocked #wddPinLock{display:none}
             safeRun(function () { setInterval(checkDueReminders, 60000); }, "reminderPolling");
             safeRun(function () { setTimeout(nhcCheckSubmissionPopup, 3000); }, "nhcSubmissionPopup");
             safeRun(function () { setTimeout(wddStatusMigrationNotice, 2500); }, "statusMigrationNotice");
+            safeRun(function () { setTimeout(wddLifecycleRefresh, 4500); }, "lifecycleCache");
             safeRun(function () { setInterval(updateBackupStatusBadge, 60000); }, "backupChipRefresh");
             safeRun(renderDashboard, "renderDashboard");
             // Block Details' filter inputs have no server-side state of their
@@ -28152,7 +29025,7 @@ html.wdd-unlocked #wddPinLock{display:none}
                     "Type": { type: "select", options: ["Maintenance", "Trialhole", "Ex. Utility Survey", "DMA Survey", "Emergency Works", "Stakeout", "Ground Level Survey"] },
                     "Area": { type: "text" },
                     "Team": { type: "text" },
-                    "Surveyor": { type: "text" },
+                    "Surveyor": { type: "text", label: "Engineer" },
                     "Contractor": { type: "text" },
                     "Remarks": { type: "text" }
                 },
@@ -28416,7 +29289,7 @@ html.wdd-unlocked #wddPinLock{display:none}
         // =====================================================================
         const WDD_NAME_STD = {
             ms: { title: "Maintenance Survey", mod: "maintenance",
-                fields: [{ key: "Requested Person", label: "Requested Person" }, { key: "Surveyor", label: "Surveyor" }],
+                fields: [{ key: "Requested Person", label: "Requested Person" }, { key: "Surveyor", label: "Engineer" }],
                 records: () => msRecords, save: () => msSave(),
                 refresh: () => { try { msApplyFilters(); } catch (e) {} try { msRenderDash(); } catch (e) {} } },
             ewaqc: { title: "EWA QC", mod: "ewaqc",
@@ -30958,14 +31831,13 @@ html.wdd-unlocked #wddPinLock{display:none}
 
   const ALL_UTILITY_FIELDS = Object.keys(CATEGORY_FIELD_GROUPS).reduce(function(acc,k){ return acc.concat(CATEGORY_FIELD_GROUPS[k]); },[]);
 
-  // Chat Assistant shows dates as DD-MM-YYYY specifically (with hyphens,
-  // not the app's usual DD/MM/YYYY slashes) — most fields are stored
+  // Chat Assistant shows dates as DD/MM/YYYY like the rest of the app - most fields are stored
   // internally as a raw ISO "YYYY-MM-DD" string, which formatRecord/
   // formatSurveyRecordForChat below used to print completely unformatted.
   function chatDate(v){
     if(typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v)){
       const parts = v.split('-');
-      return parts[2]+'-'+parts[1]+'-'+parts[0];
+      return parts[2]+'/'+parts[1]+'/'+parts[0];
     }
     return v;
   }
@@ -31042,23 +31914,10 @@ html.wdd-unlocked #wddPinLock{display:none}
       out += '\n\nQC Details\n\n'+qcLines.join('\n');
     }
     const lastUpdated = latestActivityTsForRecord('Project Registry', rec['Prj Number']);
-    // "Project Added On": the date of this project's Create entry in the Activity Log (the latest one,
-    // so a project that was deleted and added again shows when the current record was added).
-    const addedTs = (function(){
-      const key = String(rec['Prj Number']||'').trim().toUpperCase();
-      let best = null;
-      (typeof activityLog !== 'undefined' && Array.isArray(activityLog) ? activityLog : []).forEach(function(a){
-        if(a.module !== 'Project Registry' || a.action !== 'Create') return;
-        if(String(a.record||'').trim().toUpperCase() !== key) return;
-        const t = new Date(a.ts).getTime();
-        if(!isNaN(t) && (best === null || t > best)) best = t;
-      });
-      return best;
-    })();
-    const tail = [];
-    if(addedTs !== null){ const d = new Date(addedTs); tail.push('Project Added On: '+('0'+d.getDate()).slice(-2)+'-'+('0'+(d.getMonth()+1)).slice(-2)+'-'+d.getFullYear()); }
-    if(lastUpdated) tail.push('Last Updated: '+formatChatTimestamp(lastUpdated));
-    if(tail.length) out += '\n\n'+tail.join('\n');
+    // Project Lifecycle (Added / Survey Completed / QC Completed / Submitted / Closed), from the Activity Log.
+    const lcLines = (typeof wddLifecycleLines === 'function') ? wddLifecycleLines(rec) : [];
+    if(lcLines.length) out += '\n\nProject Lifecycle\n'+lcLines.join('\n');
+    if(lastUpdated) out += '\n\nLast Updated: '+formatChatTimestamp(lastUpdated);
     return out;
   }
   // Exposed on window so the Add/Edit Entry "this project already exists"
@@ -31176,7 +32035,7 @@ html.wdd-unlocked #wddPinLock{display:none}
     "EWA QC, SUBMISSION, DRAFTS, AI:\n"+
     "• EWA QC pending / EWA QC requests this month / EWA QC points in November / EWA QC by engineer\n"+
     "• NHC not submitted (records without a Submission Date, from Sep 2026)\n"+
-    "• Maintenance jobs by requested person / by surveyor / by type / active maintenance jobs\n"+
+    "• Maintenance jobs by requested person / by engineer / by type / active maintenance jobs\n"+
     "• Last backup\n"+
     "• Draft weekly summary / monthly summary / NHC submission email / EWA QC status email / reminder to <contractor>\n"+
     "• Copy for AI (or the 📋 AI button) — prepares a summary to paste into an AI chat\n\n"+
@@ -31579,7 +32438,7 @@ html.wdd-unlocked #wddPinLock{display:none}
         const counts = {};
         r.out.forEach(function(rec){
           const ts = parseAnyDate(rec[dField]);
-          const key = ts ? new Date(ts).toLocaleDateString('en-GB', {day:'2-digit', month:'short', year:'numeric'}) : '(no date)';
+          const key = ts ? new Date(ts).toLocaleDateString('en-GB', {day:'2-digit', month:'2-digit', year:'numeric'}) : '(no date)';
           counts[key] = (counts[key]||0) + 1;
         });
         // Chronological order, not count order — a daily breakdown read out
@@ -32033,7 +32892,7 @@ html.wdd-unlocked #wddPinLock{display:none}
   var MON = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
   function pad(n){ return (n < 10 ? "0" : "") + n; }
   function iso(d){ return d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate()); }
-  function dmy(s){ s = String(s || ""); return /^\d{4}-\d{2}-\d{2}/.test(s) ? s.slice(8, 10) + "-" + s.slice(5, 7) + "-" + s.slice(0, 4) : s; }
+  function dmy(s){ s = String(s || ""); return /^\d{4}-\d{2}-\d{2}/.test(s) ? s.slice(8, 10) + "/" + s.slice(5, 7) + "/" + s.slice(0, 4) : s; }
   function clean(v){ return String(v == null ? "" : v).trim(); }
   function isPh(v){ try { return typeof isPlaceholderValue === "function" && isPlaceholderValue(v); } catch (e) { return false; } }
   function real(v){ v = clean(v); return v && !isPh(v) ? v : ""; }
@@ -32078,7 +32937,21 @@ html.wdd-unlocked #wddPinLock{display:none}
     var nhSub = nh.filter(function (r) { return inR(r["Submission Date"], p.from, p.to); });
     var regSur = reg.filter(function (r) { return inR(r["Last Survey"], p.from, p.to); });
     var pend = []; try { pend = nhcPendingSubmission(); } catch (e) {}
+    // New projects received: the same Activity Log based count the Management Reports use. When the
+    // log has no history for the period it can only give a whole-year figure, which would be wrong
+    // for a week, so it is left out (null) rather than shown.
+    var newRecv = null;
+    try { var nr = mgmtProjectsReceivedForPeriod({ from: p.from, to: p.to }); if (nr && nr.isDelta) newRecv = nr.count; } catch (e) {}
+    var regSub = reg.filter(function (r) { return inR(r["Submission Date"], p.from, p.to); });
+    var resubDone = 0, qcDone = 0, qcSub = 0;
+    try { resubDone = resubRecords.filter(function (r) { return inR(r.resubmissionDate, p.from, p.to); }).length; } catch (e) {}
+    try {
+      qcDone = qcRecords.filter(function (r) { return inR(r.qcEnd, p.from, p.to); }).length;
+      qcSub = qcRecords.filter(function (r) { return inR(r.submitted, p.from, p.to); }).length;
+    } catch (e) {}
+    var openReg = reg.filter(function (r) { return /^(not started|in progress|on hold)$/i.test(clean(r["Status"])); }).length;
     return {
+      newRecv: newRecv, regSubmitted: regSub.length, resubDone: resubDone, qcDone: qcDone, qcSub: qcSub, openReg: openReg,
       msReq: msReq.length, msSur: msSur.length, msTypes: groupCount(msSur, function (r) { return real(r["Type"]); }),
       ewReq: ewReq.length, ewDone: ewReq.filter(function (r) { return clean(r.status) === "Completed"; }).length,
       ewPoints: ewSur.reduce(function (t, r) { return t + (Number(r.points) || 0); }, 0), ewSur: ewSur.length,
@@ -32098,8 +32971,13 @@ html.wdd-unlocked #wddPinLock{display:none}
     L.push("Maintenance Survey", "- Jobs requested: " + s.msReq, "- Jobs surveyed: " + s.msSur + (s.msTypes.length ? " (" + s.msTypes.slice(0, 5).map(function (t) { return t[0] + " " + t[1]; }).join(", ") + ")" : ""), "");
     L.push("EWA QC", "- Requests received: " + s.ewReq + " (completed " + s.ewDone + ")", "- Surveys done: " + s.ewSur + ", points surveyed: " + s.ewPoints, "");
     L.push("House connections (NHC)", "- Records added: " + s.nhAdd, "- Submitted to the client: " + s.nhSub, "");
-    L.push("WDD projects", "- Projects with a survey in the period: " + s.regSur, "");
-    L.push("Open items right now", "- NHC records waiting to be submitted (since 01-09-2026): " + s.nhPending, "- Maintenance jobs without a survey date: " + s.msActive, "- EWA QC requests pending: " + s.ewPending, "", "Regards,");
+    L.push("WDD projects",
+      "- New projects received: " + (s.newRecv === null ? "not available (the Activity Log has no history for this period)" : s.newRecv),
+      "- Projects surveyed: " + s.regSur,
+      "- Total projects submitted to the client: " + s.regSubmitted,
+      "- Resubmissions sent to the client: " + s.resubDone, "");
+    L.push("QC projects", "- QC completed: " + s.qcDone, "- QC submitted: " + s.qcSub, "");
+    L.push("Open items right now", "- WDD projects still open (Not Started / In Progress / On Hold): " + s.openReg, "- NHC records waiting to be submitted (since 01/09/2026): " + s.nhPending, "- Maintenance jobs without a survey date: " + s.msActive, "- EWA QC requests pending: " + s.ewPending, "", "Regards,");
     return { title: title, text: L.join("\n") };
   }
   function draftNhc(){
@@ -32172,14 +33050,14 @@ html.wdd-unlocked #wddPinLock{display:none}
     var lim = typeof NHC_SUBMISSION_ALERT_LIMIT !== "undefined" ? NHC_SUBMISSION_ALERT_LIMIT : 25;
     var byM = groupCount(list, function (r) { return String(r["Date"]).slice(0, 7); }).sort(function (a, b) { return a[0].localeCompare(b[0]); });
     var oldest = list.reduce(function (o, r) { var d = String(r["Date"]).slice(0, 10); return !o || d < o ? d : o; }, "");
-    return "NHC records not yet submitted (dated from 01-09-2026): " + list.length + (list.length > lim ? "  ⚠ over the limit of " + lim : "") +
+    return "NHC records not yet submitted (dated from 01/09/2026): " + list.length + (list.length > lim ? "  ⚠ over the limit of " + lim : "") +
       (oldest ? "\nOldest waiting: " + dmy(oldest) : "") +
       (byM.length ? "\nBy month:\n" + byM.map(function (m) { return "• " + MON[Number(m[0].slice(5, 7)) - 1] + " " + m[0].slice(0, 4) + ": " + m[1]; }).join("\n") : "") +
       (list.length ? "\n\nSay \"draft NHC submission email\" for a ready-to-copy message." : "");
   }
   function answerMaintenance(q){
     var p = parsePeriod(q, "year"), ms = MS();
-    var by = /\b(surveyor)\b/.test(q) ? ["Surveyor", function (r) { return real(r["Surveyor"]); }]
+    var by = /\b(surveyor)\b/.test(q) ? ["Engineer", function (r) { return real(r["Surveyor"]); }]
       : /\b(requester|requested\s+person|requested\s+by|who\s+requested)\b/.test(q) ? ["Requested Person", function (r) { return real(r["Requested Person"]); }]
       : /\btype\b/.test(q) ? ["Type", function (r) { return real(r["Type"]); }] : null;
     if (by) {
@@ -32270,7 +33148,7 @@ html.wdd-unlocked #wddPinLock{display:none}
       var mc = groupCount(mY, function (r) { return nm("Contractor", r["Contractor"]); }); if (mc.length) L.push("- By contractor:", lines(mc, 10));
       var mt = groupCount(mY, function (r) { return real(r["Team"]) ? "Team " + clean(r["Team"]) : ""; }); if (mt.length) L.push("- By team:", lines(mt, 10));
       var mr = groupCount(mY, function (r) { return real(r["Requested Person"]) ? nm("Person", r["Requested Person"]) : ""; }); if (mr.length) L.push("- By requested person:", lines(mr, 8));
-      var mu = groupCount(mY, function (r) { return real(r["Surveyor"]) ? nm("Surveyor", r["Surveyor"]) : ""; }); if (mu.length) L.push("- By surveyor:", lines(mu, 8));
+      var mu = groupCount(mY, function (r) { return real(r["Surveyor"]) ? nm("Surveyor", r["Surveyor"]) : ""; }); if (mu.length) L.push("- By engineer:", lines(mu, 8));
       L.push("");
     }
     if (opt.ewa) {
@@ -32287,7 +33165,7 @@ html.wdd-unlocked #wddPinLock{display:none}
       var nY = nh.filter(function (r) { return inR(r["Date"], from, to); });
       var pend = []; try { pend = nhcPendingSubmission(); } catch (e) {}
       L.push("HOUSE CONNECTIONS - NHC (" + Y + ")", "- Records: " + nY.length, "- Records by month: " + byMonth(nh, function (r) { return r["Date"]; }),
-        "- Not yet submitted to the client (dated from 01-09-2026): " + pend.length);
+        "- Not yet submitted to the client (dated from 01/09/2026): " + pend.length);
       var nc = groupCount(nY, function (r) { return nm("Contractor", r["Contractor"]); }); if (nc.length) L.push("- By contractor:", lines(nc, 10));
       L.push("");
     }
@@ -32666,6 +33544,7 @@ html.wdd-unlocked #wddPinLock{display:none}
     exportCustomFields:['survey','export','Selected fields exported'],
     exportBreakdownCSV:['survey','export','Breakdown exported'],
     exportUtilityInventoryXlsx:['survey','export','Utility inventory exported'],
+    exportUtilityInventoryPdf:['survey','export','Utility inventory exported (PDF)'],
     exportChartPNG:['survey','export','Chart exported as PNG'],
     exportDashMonthDetailsTxt:['survey','export','Dashboard month details exported'],
     downloadImportTemplate:['survey','export','Import template downloaded'],
@@ -32788,4 +33667,81 @@ html.wdd-unlocked #wddPinLock{display:none}
 })();
 </script>
 
+
+<script>
+/* ===== "New version available" banner + warnings when saving ===== */
+(function () {
+  "use strict";
+  var dismissed = false, lastCheck = 0;
+  function buildNo(txt) { var m = /const WDD_BUILD_NUMBER = "([0-9.]+)"/.exec(txt); return m ? m[1] : ""; }
+  window.wddCheckForUpdate = function (force) {
+    if (!/^https?:$/.test(location.protocol)) return;
+    if (dismissed && !force) return;
+    if (!force && Date.now() - lastCheck < 20 * 60 * 1000) return;
+    lastCheck = Date.now();
+    var url = location.href.split("#")[0].split("?")[0];
+    fetch(url, { cache: "no-store" }).then(function (r) { return r.ok ? r.text() : ""; }).then(function (txt) {
+      var remote = buildNo(txt), mine = typeof WDD_BUILD_NUMBER !== "undefined" ? WDD_BUILD_NUMBER : "";
+      if (!remote || !mine || parseFloat(remote) <= parseFloat(mine)) return;
+      if (document.getElementById("wddUpdateBanner")) return;
+      var bar = document.createElement("div");
+      bar.id = "wddUpdateBanner";
+      bar.style.cssText = "position:fixed;top:0;left:0;right:0;z-index:2147483000;background:#0f766e;color:#fff;padding:9px 16px;display:flex;gap:12px;align-items:center;justify-content:center;font:600 13px Inter,system-ui,sans-serif;box-shadow:0 2px 10px rgba(0,0,0,.25);";
+      bar.innerHTML = '<span>🔄 A newer version of the portal is available (build ' + remote + ', you have ' + mine + ').</span>' +
+        '<button id="wddUpdReload" style="border:none;border-radius:6px;padding:5px 12px;font-weight:700;background:#fff;color:#0f766e;cursor:pointer;">Reload now</button>' +
+        '<button id="wddUpdLater" style="border:1px solid rgba(255,255,255,.6);border-radius:6px;padding:5px 10px;background:transparent;color:#fff;cursor:pointer;">Later</button>';
+      document.body.appendChild(bar);
+      document.getElementById("wddUpdReload").onclick = function () { location.href = url + "?v=" + Date.now(); };
+      document.getElementById("wddUpdLater").onclick = function () { dismissed = true; bar.remove(); };
+    }).catch(function () {});
+  };
+  setTimeout(function () { window.wddCheckForUpdate(); }, 8000);
+  setInterval(function () { window.wddCheckForUpdate(); }, 30 * 60 * 1000);
+  document.addEventListener("visibilitychange", function () { if (!document.hidden) window.wddCheckForUpdate(); });
+
+  function v(id) { var e = document.getElementById(id); return e ? String(e.value || "").trim() : ""; }
+  function fmt(d) { return /^\d{4}-\d{2}-\d{2}/.test(d) ? d.slice(8, 10) + "/" + d.slice(5, 7) + "/" + d.slice(0, 4) : d; }
+  function ph(x) { try { return x && isPlaceholderValue(x); } catch (e) { return false; } }
+  function today() { var d = new Date(); return d.getFullYear() + "-" + ("0" + (d.getMonth() + 1)).slice(-2) + "-" + ("0" + d.getDate()).slice(-2); }
+  function placeholders(pairs, w) { pairs.forEach(function (p) { var x = v(p[0]); if (ph(x)) w.push(p[1] + ' is a placeholder ("' + x + '") - enter the real value'); }); }
+  var CHECKS = {
+    saveEntry: function () {
+      var w = [], last = v("f_date"), sub = v("f_submission"), t = today();
+      if (sub && last && sub < last) w.push("Submission Date (" + fmt(sub) + ") is earlier than the Last Survey date (" + fmt(last) + ")");
+      if (sub && sub > t) w.push("Submission Date (" + fmt(sub) + ") is in the future");
+      if (last && last > t) w.push("Last Survey date (" + fmt(last) + ") is in the future");
+      if (v("f_approved").toUpperCase() === "YES" && !sub) w.push("Approved is YES but there is no Submission Date");
+      placeholders([["f_area", "Area"], ["f_contractor", "Contractor"], ["f_category", "Category"], ["f_team", "Team"]], w);
+      return w;
+    },
+    qcSaveEntry: function () {
+      var w = [], s = v("qc_qcStart"), e = v("qc_qcEnd"), t = today();
+      if (s && e && e < s) w.push("QC End (" + fmt(e) + ") is earlier than QC Start (" + fmt(s) + ")");
+      if (e && e > t) w.push("QC End (" + fmt(e) + ") is in the future");
+      placeholders([["qc_area", "Area"], ["qc_contractor", "Contractor"], ["qc_team", "Team"]], w);
+      return w;
+    },
+    ewaqcSaveEntry: function () {
+      var w = [], r = v("ewaqc_reqDate"), s = v("ewaqc_surveyDate"), t = today();
+      if (r && s && s < r) w.push("Survey Date (" + fmt(s) + ") is earlier than the request Date (" + fmt(r) + ")");
+      if (r && r > t) w.push("Request Date (" + fmt(r) + ") is in the future");
+      return w;
+    }
+  };
+  function install() {
+    Object.keys(CHECKS).forEach(function (name) {
+      var orig = window[name];
+      if (typeof orig !== "function" || orig.__wddChecked) return;
+      var wrapped = function () {
+        var w = []; try { w = CHECKS[name](); } catch (e) {}
+        if (w.length && !confirm("Please check before saving:\n\n• " + w.join("\n• ") + "\n\nSave anyway?")) return;
+        return orig.apply(this, arguments);
+      };
+      wrapped.__wddChecked = true;
+      window[name] = wrapped;
+    });
+  }
+  if (document.readyState === "complete") install(); else window.addEventListener("load", install);
+})();
+</script>
 </body></html>

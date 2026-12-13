@@ -352,6 +352,9 @@ if (typeof Chart !== "undefined") { Chart.defaults.color = "#334155"; }
             flex: none;
             margin-top: 1px;
         }
+        .wdd-ds-item { display: flex; gap: 10px; align-items: center; padding: 8px 10px; cursor: pointer; border-bottom: 1px solid #f1f5f9; }
+        .wdd-ds-item:last-child { border-bottom: 0; }
+        .wdd-ds-item:hover, .wdd-ds-item.active { background: #eef2ff; }
         .gsr-empty,
         .gsr-hint {
             padding: 14px 12px;
@@ -3180,6 +3183,12 @@ if (typeof Chart !== "undefined") { Chart.defaults.color = "#334155"; }
         #resubEntryPanel .form-grid .field input, #resubEntryPanel .form-grid .field select { width: 100%; box-sizing: border-box; height: 36px; }
         @media (max-width: 1000px) { #resubEntryPanel .form-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
         @media (max-width: 600px) { #resubEntryPanel .form-grid { grid-template-columns: 1fr; } #resubEntryPanel .form-grid .field { grid-column: 1 / -1 !important; } }
+        /* Resubmissions tabs (same look as the Activity Log tabs, plus a count on each) */
+        .resub-tabs { display: flex; gap: 8px; margin-bottom: 12px; flex-wrap: wrap; }
+        .resub-tab-count { display: inline-block; min-width: 22px; padding: 1px 8px; margin-left: 8px; border-radius: 20px; font-size: 11px; font-weight: 700; line-height: 1.5; text-align: center; background: rgba(100, 116, 139, .18); }
+        .btn-primary .resub-tab-count { background: rgba(255, 255, 255, .26); }
+        .stat-card.resub-other { cursor: pointer; transition: transform .15s ease, box-shadow .15s ease; }
+        .stat-card.resub-other:hover { transform: translateY(-2px); box-shadow: 0 6px 18px rgba(15, 23, 42, .12); }
         #resubTable thead th { text-align: center !important; }
         #resubTable td { vertical-align: middle; }
         /* Keep the table from growing wider and wider: long column names wrap onto
@@ -5113,11 +5122,15 @@ html.wdd-unlocked #wddPinLock{display:none}
 
                 <!-- SECTION: RESUBMISSIONS -->
                 <div class="section" id="sec-resub">
+                    <div class="resub-tabs no-print">
+                        <button class="btn btn-primary" id="resubTabConstruction" onclick="resubShowTab('construction')" title="Resubmissions of WDD construction projects (everything that is not NHC)">🏗️ Construction Projects<span class="resub-tab-count" id="resubTabCountConstruction">0</span></button>
+                        <button class="btn btn-ghost" id="resubTabNhc" onclick="resubShowTab('nhc')" title="Resubmissions of NHC (house connection) projects">🏠 NHC Projects<span class="resub-tab-count" id="resubTabCountNhc">0</span></button>
+                    </div>
                     <div class="stat-grid no-print">
                         <div class="stat-card center-text">
                             <div class="stat-label">Resubmissions</div>
                             <div class="stat-value" id="resubStatTotal">0</div>
-                            <div class="stat-sub">&nbsp;</div>
+                            <div class="stat-sub" id="resubStatTotalSub">&nbsp;</div>
                             <div class="stat-icon">🔁</div>
                         </div>
                         <div class="stat-card center-text">
@@ -5132,11 +5145,11 @@ html.wdd-unlocked #wddPinLock{display:none}
                             <div class="stat-sub">Submitted this calendar month</div>
                             <div class="stat-icon">📅</div>
                         </div>
-                        <div class="stat-card purple center-text" title="Resubmissions whose project came from NHC Records (house connections) rather than the WDD Project Registry">
-                            <div class="stat-label">NHC Resubmissions</div>
+                        <div class="stat-card purple center-text resub-other" id="resubStatOtherCard" onclick="resubShowTab(resubTab === 'nhc' ? 'construction' : 'nhc')" title="Click to switch tab">
+                            <div class="stat-label" id="resubStatOtherLabel">NHC Resubmissions</div>
                             <div class="stat-value" id="resubStatNhc">0</div>
-                            <div class="stat-sub">NHC projects</div>
-                            <div class="stat-icon">🏠</div>
+                            <div class="stat-sub" id="resubStatOtherSub">Open NHC tab</div>
+                            <div class="stat-icon" id="resubStatOtherIcon">🏠</div>
                         </div>
                     </div>
 
@@ -5202,28 +5215,19 @@ html.wdd-unlocked #wddPinLock{display:none}
                                 <div class="filter-label">Month</div>
                                 <select class="filter-input" id="resub_filter_month" onchange="resubRender()"></select>
                             </div>
-                            <div class="filter-group">
-                                <div class="filter-label">Source</div>
-                                <select class="filter-input" id="resub_filter_source" onchange="resubRender()">
-                                    <option value="">All</option>
-                                    <option value="WDD">WDD Projects</option>
-                                    <option value="NHC">NHC Records</option>
-                                </select>
-                            </div>
                         </div>
                         <div style="font-size:11.5px;color:var(--muted);margin-top:8px;">Shows the current year by default (by Resubmission Date) -- pick "All Years" to see everything. Typing in Search Any searches all years.</div>
                         <div style="display:flex; flex-wrap:wrap; gap:8px; margin-top:10px; align-items:center;">
                             <button class="btn btn-ghost btn-sm" onclick="resubResetFilters()">🔄 Reset Filters</button>
                             <span style="flex:1;"></span>
                             <button class="btn btn-ghost btn-sm" onclick="resubExportExcel(false)">📊 Export Excel (filtered)</button>
-                            <button class="btn btn-ghost btn-sm" onclick="resubExportExcel(true)">📊 Export All</button>
+                            <button class="btn btn-ghost btn-sm" onclick="resubExportExcel(true)" title="Every resubmission of the tab you are on, in all years">📊 Export All (this tab)</button>
                         </div>
                     </div>
 
                     <div class="card">
                         <div class="card-header">
-                            <div class="card-title"><span class="icon">🔁</span> Resubmissions
-                                (<span id="resubRecordCount">0</span> of <span id="resubTotalCount">0</span>)
+                            <div class="card-title"><span class="icon" id="resubListIcon">🏗️</span> <span id="resubListTitle">Construction Projects</span> <span>(<span id="resubRecordCount">0</span> of <span id="resubTotalCount">0</span>)</span>
                             </div>
                         </div>
                         <div class="table-wrap">
@@ -7145,6 +7149,7 @@ html.wdd-unlocked #wddPinLock{display:none}
                                         <th class="sortable" data-col="fromDate" onclick="vacationSortBy('fromDate')">From Date<span class="sort-arrow"> ▲</span></th>
                                         <th class="sortable" data-col="toDate" onclick="vacationSortBy('toDate')">To Date<span class="sort-arrow"> </span></th>
                                         <th class="sortable" data-col="totalDays" onclick="vacationSortBy('totalDays')">Total Days<span class="sort-arrow"> </span></th>
+                                        <th class="sortable" data-col="daysFromLast" onclick="vacationSortBy('daysFromLast')" style="white-space:nowrap;" title="Time since the vacation ended: days when it is less than a month (e.g. 9D), otherwise months and days (e.g. 3M 10D). Vacations that have not ended yet show a dash.">Days Since Vacation<span class="sort-arrow"> </span></th>
                                         <th class="sortable" data-col="status" onclick="vacationSortBy('status')">Status<span class="sort-arrow"> </span></th>
                                         <th>Days Remaining</th>
                                         <th class="col-remarks">Remarks</th>
@@ -7980,13 +7985,21 @@ html.wdd-unlocked #wddPinLock{display:none}
         // copy rather than going stale. WDD_BUILD_VERSION is a simple
         // human-readable label (bump it on meaningful rounds of changes);
         // WDD_BUILD_NUMBER/TIMESTAMP track the exact edit.
-        const WDD_BUILD_VERSION = "v3.51";
-        const WDD_BUILD_TIMESTAMP = "08/12/2026 13:00 local time (UTC+03:00)";
-        const WDD_BUILD_NUMBER = "20261208.1300";
+        const WDD_BUILD_VERSION = "v3.59";
+        const WDD_BUILD_TIMESTAMP = "11/12/2026 13:00 local time (UTC+03:00)";
+        const WDD_BUILD_NUMBER = "20261211.1300";
         // REQUIRED BUILD CHANGELOG: update this list and the build number /
         // timestamp every time the HTML build is changed. On first load of a
         // new build, the entry is persisted to the Activity Log's Updated Values.
         const WDD_BUILD_CHANGES = [
+            "Vacation Records - Days Since Vacation: shown as 9D when less than a month, otherwise as months and days, e.g. 3M 10D (table, Excel export and print); sorting still goes by the number of days",
+            "Vacation Records: the new column is renamed from Days From Last Vacation End to Days Since Vacation (table, Excel export and print)",
+            "Vacation Records - Days From Last Vacation End: now counts the days from the vacation's end date up to today (a dash for vacations that have not ended yet), so every employee gets a figure even with one vacation; before it compared with the previous vacation and showed dashes for single vacations",
+            "Vacation Records: new column Days From Last Vacation End - the days between the end of the employee's previous vacation and the start of this one (a dash for the employee's first vacation, Overlap when they overlap); sortable, and included in the Excel export and the print",
+            "Global Search - Details window no longer jumps when you search another project: the window keeps one fixed size and position, and the search results float over the details instead of pushing them down",
+            "Global Search - Details window: new search box inside the window ('Search another project number...') - type, pick a result with the mouse or Up / Down / Enter and the window switches to that record; a Back button returns to the previous one",
+            "Resubmissions: the table title is now just the tab name, e.g. Construction Projects (8 of 8) - the extra - Resubmissions text and the gaps inside the brackets are gone",
+            "Resubmissions: two tabs, like the Activity Log - Construction Projects (everything that is not NHC) and NHC Projects - each with its own count; the statistic cards, table, filters, Excel export and Export All follow the tab, the old Source filter and NHC badge are gone, a saved entry opens on its own tab, search results open the right tab, and the last statistic card shows the other tab's count and switches to it",
             "Inventory Dashboard KPI cards: all six cards now have the same height, so the project-count captions line up across the row (the cards without a km line reserve an empty line)",
             "Inventory Dashboard (Completed Projects Inventory Details): Main Pipe Length and Service Pipe Length now also show the total in kilometres, in brackets, e.g. 1,239,861 m (1,239.86 km) - on the KPI cards and in the group totals",
             "Inventory: new Export Inventory (PDF) button - the same Statistics sheet as the Excel export (project details, Ferrules / Main Pipe / Service Pipe / Meter Count with grey TOTAL rows) as an A4 PDF, one per project; works offline (built-in PDF writer, no library)",
@@ -8564,11 +8577,14 @@ html.wdd-unlocked #wddPinLock{display:none}
                 key: rec => rec.projectNumber,
                 go: key => {
                     // Show every resubmission of this project: search = the project number, other filters cleared.
-                    const ids = ["resub_filter_search", "resub_filter_contractor", "resub_filter_block", "resub_filter_month", "resub_filter_year", "resub_filter_source"];
-                    const prev = {};
+                    const ids = ["resub_filter_search", "resub_filter_contractor", "resub_filter_block", "resub_filter_month", "resub_filter_year"];
+                    const prev = {}, prevTab = resubTab;
                     ids.forEach(id => { prev[id] = document.getElementById(id)?.value || ""; });
                     ids.forEach(id => { const el = document.getElementById(id); if (el) el.value = ""; });
                     const inp = document.getElementById("resub_filter_search"); if (inp) inp.value = key;
+                    // the project's resubmissions are on the Construction or the NHC tab - open the right one
+                    const hit = resubRecords.find(r => String(r.projectNumber || "").trim().toLowerCase() === String(key || "").trim().toLowerCase());
+                    if (hit) resubTab = resubTabOf(hit);
                     resubRender();
                     return fromUser => {
                         if (!inp) return;
@@ -8577,6 +8593,7 @@ html.wdd-unlocked #wddPinLock{display:none}
                             if (id === "resub_filter_search" && fromUser) return; // keep what they typed
                             const el = document.getElementById(id); if (el) el.value = prev[id];
                         });
+                        if (!fromUser) resubTab = prevTab;
                         resubRender();
                     };
                 }
@@ -8647,10 +8664,71 @@ html.wdd-unlocked #wddPinLock{display:none}
         // delete actions, just the data laid out for quick reading, with a
         // Close button. Opens as an in-page modal so the person never
         // navigates away from whatever they were doing.
+        // ---- Search another project from inside the Details window, and a Back button to return ----
+        let wddDetailsStack = [];        // records the user came from, most recent last
+        let wddDetailsKeepStack = false; // true only while jumping from the search box inside the window
+        let wddDetailsCurrent = null;    // { mod, id, label } of the record on screen
+        let wddDetailsActive = -1;
+        function wddDetailsSearchInput() {
+            const input = document.getElementById("wddDetailsSearch");
+            const box = document.getElementById("wddDetailsSearchResults");
+            if (!input || !box) return;
+            const q = input.value.trim().toLowerCase();
+            wddDetailsActive = -1;
+            if (q.length < GLOBAL_SEARCH_MIN_CHARS) { box.style.display = "none"; box.innerHTML = ""; return; }
+            const results = globalSearchRun(q).slice(0, 12);
+            box.style.display = "block";
+            if (!results.length) { box.innerHTML = '<div style="padding:12px;color:#64748b;font-size:13px;">No matches for "' + mgmtEscape(input.value.trim()) + '"</div>'; return; }
+            box.innerHTML = results.map(r =>
+                `<div class="wdd-ds-item" data-mod="${r.mod}" data-id="${mgmtEscape(String(r.id))}" onclick="wddDetailsJump('${r.mod}', this.dataset.id)">` +
+                `<span style="font-size:18px;">${r.icon}</span>` +
+                `<div style="flex:1;min-width:0;"><div style="font-weight:700;font-size:13px;color:#0f172a;">${mgmtEscape(r.label)}</div>` +
+                (r.sub ? `<div style="font-size:12px;color:#64748b;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${mgmtEscape(r.sub)}</div>` : "") + `</div>` +
+                `<span style="font-size:10.5px;font-weight:700;color:#475569;background:#e2e8f0;border-radius:20px;padding:2px 8px;">${mgmtEscape(r.tag)}</span></div>`
+            ).join("");
+        }
+        function wddDetailsSearchKey(evt) {
+            const box = document.getElementById("wddDetailsSearchResults");
+            if (!box) return;
+            const items = [...box.querySelectorAll(".wdd-ds-item")];
+            if (evt.key === "Escape") {
+                if (box.style.display !== "none" || (evt.target.value || "")) { evt.stopPropagation(); evt.target.value = ""; box.style.display = "none"; box.innerHTML = ""; }
+                return;
+            }
+            if (!items.length) return;
+            if (evt.key === "ArrowDown" || evt.key === "ArrowUp") {
+                evt.preventDefault();
+                wddDetailsActive += evt.key === "ArrowDown" ? 1 : -1;
+                if (wddDetailsActive < 0) wddDetailsActive = items.length - 1;
+                if (wddDetailsActive >= items.length) wddDetailsActive = 0;
+                items.forEach((it, i) => it.classList.toggle("active", i === wddDetailsActive));
+                items[wddDetailsActive].scrollIntoView({ block: "nearest" });
+            } else if (evt.key === "Enter") {
+                evt.preventDefault();
+                const t = wddDetailsActive >= 0 ? items[wddDetailsActive] : items[0];
+                if (t) wddDetailsJump(t.dataset.mod, t.dataset.id);
+            }
+        }
+        function wddDetailsJump(mod, id) {
+            if (wddDetailsCurrent) wddDetailsStack.push(wddDetailsCurrent);
+            wddDetailsKeepStack = true;
+            showRecordDetailsModal(mod, id);
+        }
+        function wddDetailsBack() {
+            const prev = wddDetailsStack.pop();
+            if (!prev) return;
+            wddDetailsKeepStack = true;
+            showRecordDetailsModal(prev.mod, prev.id);
+        }
+        window.wddDetailsSearchInput = wddDetailsSearchInput; window.wddDetailsSearchKey = wddDetailsSearchKey;
+        window.wddDetailsJump = wddDetailsJump; window.wddDetailsBack = wddDetailsBack;
+
         function showRecordDetailsModal(mod, id) {
             const rec = globalSearchFindRecord(mod, id);
-            if (!rec) { alert("That record could not be found — it may have been deleted."); return; }
+            if (!rec) { wddDetailsKeepStack = false; alert("That record could not be found — it may have been deleted."); return; }
             const meta = globalSearchModMeta(mod);
+            if (!wddDetailsKeepStack) wddDetailsStack = []; // opened from somewhere else: no history
+            wddDetailsKeepStack = false;
 
             let el = document.getElementById("wddRecordDetailsModal");
             if (el) el.remove();
@@ -8738,9 +8816,11 @@ html.wdd-unlocked #wddPinLock{display:none}
             }
 
             const idLabel = rec["Prj Number"] || rec["Project Number"] || rec.projectNumber || rec["House No"] || "";
+            wddDetailsCurrent = { mod, id, label: String(idLabel || meta.label) };
+            const lastSeen = wddDetailsStack.length ? wddDetailsStack[wddDetailsStack.length - 1] : null;
 
             el.innerHTML = `
-                <div style="background:#fff;border-radius:12px;max-width:680px;width:100%;max-height:85vh;
+                <div style="background:#fff;border-radius:12px;max-width:680px;width:100%;height:min(86vh, 760px);
                     display:flex;flex-direction:column;box-shadow:0 24px 60px rgba(0,0,0,.35);overflow:hidden;">
                     <div style="padding:18px 22px;background:#0d1b2a;color:#fff;display:flex;justify-content:space-between;align-items:center;flex-shrink:0;">
                         <div>
@@ -8748,13 +8828,21 @@ html.wdd-unlocked #wddPinLock{display:none}
                             ${idLabel ? `<div style="font-size:12px;opacity:.8;margin-top:2px;">${mgmtEscape(String(idLabel))}</div>` : ""}
                         </div>
                         <div style="display:flex;align-items:center;gap:16px;">
+                            ${lastSeen ? `<button type="button" onclick="wddDetailsBack()" title="Back to ${mgmtEscape(lastSeen.label)}"
+                                style="background:transparent;color:#fff;border:1px solid rgba(255,255,255,.45);border-radius:8px;padding:6px 12px;font-size:12px;font-weight:700;cursor:pointer;font-family:inherit;white-space:nowrap;">← Back</button>` : ""}
                             ${WDD_OPEN_IN_MODULE[mod] ? `<button type="button" onclick="wddOpenRecordInModule('${mod}', '${String(id).replace(/\\/g, "\\\\").replace(/'/g, "\\'")}')"
                                 title="Go to this record in its own page"
                                 style="background:transparent;color:#fff;border:1px solid rgba(255,255,255,.45);border-radius:8px;padding:6px 12px;font-size:12px;font-weight:700;cursor:pointer;font-family:inherit;white-space:nowrap;">&#8599; ${WDD_OPEN_IN_MODULE[mod].label}</button>` : ""}
                             <span style="cursor:pointer;font-size:18px;" onclick="document.getElementById('wddRecordDetailsModal').remove();">✕</span>
                         </div>
                     </div>
-                    <div style="overflow-y:auto;">
+                    <div style="padding:10px 16px;border-bottom:1px solid #e2e8f0;background:#f8fafc;flex-shrink:0;position:relative;z-index:5;">
+                        <input id="wddDetailsSearch" type="text" autocomplete="off" placeholder="🔍 Search another project number..."
+                            oninput="wddDetailsSearchInput()" onkeydown="wddDetailsSearchKey(event)"
+                            style="width:100%;box-sizing:border-box;padding:8px 12px;border:1px solid #cbd5e1;border-radius:8px;font-size:13px;font-family:inherit;background:#fff;">
+                        <div id="wddDetailsSearchResults" style="display:none;position:absolute;left:16px;right:16px;top:calc(100% - 4px);max-height:min(300px, 45vh);overflow-y:auto;background:#fff;border:1px solid #cbd5e1;border-radius:8px;box-shadow:0 14px 34px rgba(15,23,42,.28);"></div>
+                    </div>
+                    <div style="overflow-y:auto;flex:1;min-height:0;">
                         ${bodyHtml}
                     </div>
                     <div style="padding:14px 22px;border-top:1px solid #e2e8f0;text-align:right;flex-shrink:0;">
@@ -8762,6 +8850,7 @@ html.wdd-unlocked #wddPinLock{display:none}
                     </div>
                 </div>`;
             document.body.appendChild(el);
+            setTimeout(() => { const si = document.getElementById("wddDetailsSearch"); if (si) si.focus(); }, 50);
         }
         window.showRecordDetailsModal = showRecordDetailsModal;
 
@@ -22995,6 +23084,39 @@ html.wdd-unlocked #wddPinLock{display:none}
             vacationRender();
         }
 
+        // Days From Last Vacation End: the number of days from the END date of a vacation up to today.
+        // Shown for vacations that have already ended; vacations that are on now, or still to come, have no
+        // end date behind them yet (null). For an employee with several vacations, the most recent one
+        // therefore carries the smallest number - how long it has been since they last returned.
+        function vacDaysFromLastMap() {
+            const map = new Map();
+            const today = todayDateStr();
+            const dayDiff = (a, b) => Math.round((new Date(a + "T00:00:00") - new Date(b + "T00:00:00")) / 86400000);
+            vacationRecords.forEach(r => {
+                map.set(r.id, r.toDate && r.toDate < today ? dayDiff(today, r.toDate) : null);
+            });
+            return map;
+        }
+
+        // How long since a vacation ended, written short: under one month -> "9D"; a month or more -> "3M 10D"
+        // (whole calendar months, then the leftover days; exactly whole months -> "3M"). "—" while the vacation
+        // has not ended yet. The sort and the figures behind it still use the plain number of days.
+        function vacSinceText(r) {
+            const today = todayDateStr();
+            if (!r || !r.toDate || r.toDate >= today) return "—";
+            const [ey, em, ed] = r.toDate.split("-").map(Number);
+            const [ty, tm, td] = today.split("-").map(Number);
+            let months = (ty - ey) * 12 + (tm - em);
+            if (td < ed) months--;
+            // the date that is `months` whole months after the end date (a 31st falls back to the month's last day)
+            const lastOf = (y, m) => new Date(y, m, 0).getDate();
+            const am = em - 1 + months, ay = ey + Math.floor(am / 12), amo = (am % 12 + 12) % 12 + 1;
+            const anchor = new Date(ay, amo - 1, Math.min(ed, lastOf(ay, amo)));
+            const days = Math.round((new Date(ty, tm - 1, td) - anchor) / 86400000);
+            if (months <= 0) return days + "D";
+            return months + "M" + (days > 0 ? " " + days + "D" : "");
+        }
+
         function vacationFilteredSorted() {
             const yearF = (document.getElementById("vac_filter_year")?.value || "").trim();
             const monthF = (document.getElementById("vac_filter_month")?.value || "").trim();
@@ -23014,7 +23136,15 @@ html.wdd-unlocked #wddPinLock{display:none}
                 return true;
             });
 
+            const gapMap = vacSortCol === "daysFromLast" ? vacDaysFromLastMap() : null;
             list.sort((a, b) => {
+                if (gapMap) { // vacations that have not ended yet always go last
+                    const ga = gapMap.get(a.id) ?? null, gb = gapMap.get(b.id) ?? null;
+                    if (ga === null && gb === null) return 0;
+                    if (ga === null) return 1;
+                    if (gb === null) return -1;
+                    return vacSortDir === "asc" ? ga - gb : gb - ga;
+                }
                 let va, vb;
                 if (vacSortCol === "totalDays") { va = vacTotalDays(a);
                     vb = vacTotalDays(b); } else if (vacSortCol === "status") {
@@ -23182,11 +23312,12 @@ html.wdd-unlocked #wddPinLock{display:none}
             if (!tbody) return;
             tbody.innerHTML = "";
             if (!pageRows.length) {
-                tbody.innerHTML = '<tr><td colspan="10" class="empty-msg">No vacation records found.</td></tr>';
+                tbody.innerHTML = '<tr><td colspan="11" class="empty-msg">No vacation records found.</td></tr>';
                 vacClearSel();
                 return;
             }
             const statusBadgeClass = { "Upcoming": "badge-survey-done", "On Leave": "badge-partial", "Completed": "badge-complete" };
+            const gapMap = vacDaysFromLastMap();
             pageRows.forEach((r, i) => {
                 const st = vacStatus(r);
                 const overlap = vacRecordOverlap(r);
@@ -23198,6 +23329,7 @@ html.wdd-unlocked #wddPinLock{display:none}
                     `<td>${dmy(r.fromDate)}</td>` +
                     `<td>${dmy(r.toDate)}</td>` +
                     `<td>${vacTotalDays(r)}</td>` +
+                    `<td style="white-space:nowrap;">${vacSinceText(r)}</td>` +
                     `<td><span class="badge ${statusBadgeClass[st]||''}">${st}</span></td>` +
                     `<td>${vacDaysRemaining(r) === null ? "" : vacDaysRemaining(r)}</td>` +
                     `<td class="col-remarks" style="text-align:left;">${escHtml(r.remarks||"")}</td>` +
@@ -23242,8 +23374,9 @@ html.wdd-unlocked #wddPinLock{display:none}
         async function vacationExportExcel() {
             const rowsData = vacationFilteredSorted();
             if (!rowsData.length) { alert("No vacation data to export."); return; }
-            const headers = ["Employee Name", "From Date", "To Date", "Total Days", "Status", "Days Remaining", "Remarks"];
-            const rows = rowsData.map(r => [r.employeeName, dmy(r.fromDate), dmy(r.toDate), vacTotalDays(r), vacStatus(r),
+            const headers = ["Employee Name", "From Date", "To Date", "Total Days", "Days Since Vacation", "Status", "Days Remaining", "Remarks"];
+            const sinceCell = r => { const t = vacSinceText(r); return t === "—" ? "" : t; };
+            const rows = rowsData.map(r => [r.employeeName, dmy(r.fromDate), dmy(r.toDate), vacTotalDays(r), sinceCell(r), vacStatus(r),
                 vacDaysRemaining(r), r.remarks
             ].map(v => v === undefined || v === null ? "" : v));
             const fileName = "WDD_Vacation_" + todayDateStr() + ".xlsx";
@@ -23310,6 +23443,7 @@ html.wdd-unlocked #wddPinLock{display:none}
                   <td>${dmy(r.fromDate)}</td>
                   <td>${dmy(r.toDate)}</td>
                   <td>${vacTotalDays(r)}</td>
+                  <td>${vacSinceText(r)}</td>
                   <td>${st}</td>
                   <td>${vacDaysRemaining(r) === null ? "" : vacDaysRemaining(r)}</td>
                   <td class="pc-wrap" style="text-align:left;">${escHtml(r.remarks||"")}</td>
@@ -23322,7 +23456,7 @@ html.wdd-unlocked #wddPinLock{display:none}
             <table class="pc-table">
               <thead>
                 <tr>
-                  <th>S.No</th><th>Employee Name</th><th>From Date</th><th>To Date</th><th>Total Days</th><th>Status</th><th>Days Remaining</th><th>Remarks</th>
+                  <th>S.No</th><th>Employee Name</th><th>From Date</th><th>To Date</th><th>Total Days</th><th>Days Since Vacation</th><th>Status</th><th>Days Remaining</th><th>Remarks</th>
                 </tr>
               </thead>
               <tbody>${bodyRows}</tbody>
@@ -24230,6 +24364,7 @@ html.wdd-unlocked #wddPinLock{display:none}
             }
             resubSave();
             resubCancelEdit();
+            resubTab = fields.source === "NHC" ? "nhc" : "construction"; // show the saved entry on its own tab
             resubRender();
         }
 
@@ -24321,24 +24456,39 @@ html.wdd-unlocked #wddPinLock{display:none}
             resubRender();
         }
 
+        // ---- Tabs: Construction Projects (everything that is not NHC) | NHC Projects ----
+        // Every entry remembers its source ("NHC" = from NHC Records, otherwise the WDD Project Registry), and
+        // that decides the tab. Older entries with no source are construction projects.
+        let resubTab = "construction";
+        const RESUB_TABS = {
+            construction: { icon: "🏗️", title: "Construction Projects", short: "Construction", other: "nhc" },
+            nhc: { icon: "🏠", title: "NHC Projects", short: "NHC", other: "construction" }
+        };
+        function resubTabOf(r) { return r && r.source === "NHC" ? "nhc" : "construction"; }
+        function resubShowTab(tab) {
+            resubTab = tab === "nhc" ? "nhc" : "construction";
+            resubRender();
+        }
+        window.resubShowTab = resubShowTab;
+
         function resubResetFilters() {
             resubBuildFilterOptions(); // make sure the year list exists before choosing the default
             const s = document.getElementById("resub_filter_search"); if (s) s.value = "";
-            ["resub_filter_contractor", "resub_filter_block", "resub_filter_month", "resub_filter_source"].forEach(id => { const el = document.getElementById(id); if (el) el.value = ""; });
+            ["resub_filter_contractor", "resub_filter_block", "resub_filter_month"].forEach(id => { const el = document.getElementById(id); if (el) el.value = ""; });
             const y = document.getElementById("resub_filter_year"); if (y) y.value = String(new Date().getFullYear()); // default view: the current year
             resubRender();
         }
 
-        function resubFiltered() {
+        function resubFiltered(tabOverride) {
+            const tab = tabOverride || resubTab;
             const q = (document.getElementById("resub_filter_search")?.value || "").trim().toLowerCase();
             const con = document.getElementById("resub_filter_contractor")?.value || "";
             const blk = document.getElementById("resub_filter_block")?.value || "";
             const mon = document.getElementById("resub_filter_month")?.value || "";
             const yr = document.getElementById("resub_filter_year")?.value || "";
-            const src = document.getElementById("resub_filter_source")?.value || "";
             const list = resubRecords.filter(r => {
-                // Source: entries from NHC Records vs from the WDD Project Registry (older entries have no source = WDD).
-                if (src && (r.source === "NHC" ? "NHC" : "WDD") !== src) return false;
+                // Tab: NHC Records entries vs everything else (older entries have no source = construction).
+                if (resubTabOf(r) !== tab) return false;
                 // The Year filter is not applied while searching, so a typed project number finds it in any year.
                 if (yr && !q && resubYearOf(r) !== yr) return false;
                 if (con && (r.contractor || "") !== con) return false;
@@ -24362,21 +24512,32 @@ html.wdd-unlocked #wddPinLock{display:none}
             const filtered = resubFiltered();
             const set = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = v; };
             const thisMonth = todayDateStr().slice(0, 7);
-            set("resubStatTotal", filtered.length);
+            const T = RESUB_TABS[resubTab], O = RESUB_TABS[T.other];
+            const mine = resubRecords.filter(r => resubTabOf(r) === resubTab);
+            // tab buttons: which one is active, and how many entries each holds under the current filters
+            const tabBtn = (id, tab) => { const b = document.getElementById(id); if (b) b.className = "btn " + (resubTab === tab ? "btn-primary" : "btn-ghost"); };
+            tabBtn("resubTabConstruction", "construction"); tabBtn("resubTabNhc", "nhc");
+            set("resubTabCountConstruction", resubFiltered("construction").length);
+            set("resubTabCountNhc", resubFiltered("nhc").length);
+            // the statistic cards follow the tab; the last one shows the other tab and switches to it when clicked
+            set("resubStatTotal", filtered.length); set("resubStatTotalSub", T.title);
             set("resubStatContractors", new Set(filtered.map(r => r.contractor).filter(Boolean)).size);
-            set("resubStatNhc", filtered.filter(r => r.source === "NHC").length); // saved with each entry: NHC Records or WDD Registry
-            set("resubStatMonth", resubRecords.filter(r => resubMonthKey(r) === thisMonth).length);
-            set("resubRecordCount", filtered.length); set("resubTotalCount", resubRecords.length);
+            set("resubStatMonth", mine.filter(r => resubMonthKey(r) === thisMonth).length);
+            set("resubStatOtherLabel", O.short + " Resubmissions");
+            set("resubStatNhc", resubFiltered(T.other).length);
+            set("resubStatOtherSub", "Open " + O.short + " tab"); set("resubStatOtherIcon", O.icon);
+            set("resubListIcon", T.icon); set("resubListTitle", T.title);
+            set("resubRecordCount", filtered.length); set("resubTotalCount", mine.length);
             const tbody = document.getElementById("resubTableBody");
             if (!tbody) return;
-            if (!filtered.length) { tbody.innerHTML = '<tr><td colspan="12" class="empty-msg">No resubmissions found.</td></tr>'; return; }
+            if (!filtered.length) { tbody.innerHTML = '<tr><td colspan="12" class="empty-msg">No ' + T.short + ' resubmissions found.</td></tr>'; return; }
             // Content alignment: Project Number / Area / Contractor / Details / EWA Engineer /
             // left; Team, the dates and the communication mode centred (Remarks is kept in the form and the Excel file, not in this table) (column headers are centred by CSS).
             const L = 'style="text-align:left;"', C = 'style="text-align:center;"';
             tbody.innerHTML = filtered.map((r, i) =>
                 `<tr>` +
                 `<td ${C}>${i + 1}</td>` +
-                `<td ${L}>${escHtml(r.projectNumber || "")}${r.source === "NHC" ? ' <span title="From NHC Records" style="background:#dcfce7;color:#166534;padding:1px 7px;border-radius:20px;font-size:10px;font-weight:700;">NHC</span>' : ""}</td>` +
+                `<td ${L}>${escHtml(r.projectNumber || "")}</td>` +
                 `<td ${L}>${escHtml(r.area || "")}</td>` +
                 `<td ${L}>${escHtml(r.contractor || "")}</td>` +
                 `<td ${C}>${escHtml(r.team || "")}</td>` +
@@ -24394,20 +24555,20 @@ html.wdd-unlocked #wddPinLock{display:none}
         // ---- Excel -----------------------------------------------------------------
         const RESUB_HEADERS = ["Project Number", "Area", "Contractor", "Team", "Details", "EWA Engineer", "Submission Date", "Resubmission Date", "Client Communication Mode", "Communication Date", "Remarks", "Source"];
         async function resubExportExcel(all) {
-            const list = all === true ? resubRecords.slice().sort((a, b) => (b.resubmissionDate || "").localeCompare(a.resubmissionDate || "")) : resubFiltered();
+            const list = all === true ? resubRecords.filter(r => resubTabOf(r) === resubTab).sort((a, b) => (b.resubmissionDate || "").localeCompare(a.resubmissionDate || "")) : resubFiltered();
             if (!list.length) { alert("No data to export."); return; }
             const rows = list.map(r => [r.projectNumber || "", r.area || "", r.contractor || "", r.team || "", r.details || "",
                 r.engineer || "", resubFmtDate(r.submissionDate), resubFmtDate(r.resubmissionDate), r.commMode || "", resubFmtDate(r.commDate), r.remarks || "", r.source === "NHC" ? "NHC Records" : "WDD Project Registry"]);
             const ds = list.map(r => r.resubmissionDate).filter(resubIsoOk).sort();
             const fmt = iso => dmy(iso).replace(/\//g, "-");
             const range = ds.length ? fmt(ds[0]) + "_" + fmt(ds[ds.length - 1]) : todayDateStr();
-            await wddExportStyledXlsx("WDD_Resubmissions_" + range + ".xlsx", RESUB_HEADERS, rows, {
+            await wddExportStyledXlsx("WDD_Resubmissions_" + RESUB_TABS[resubTab].short + "_" + range + ".xlsx", RESUB_HEADERS, rows, {
                 addSno: true,
                 centerCols: ["Team", "Submission Date", "Resubmission Date", "Client Communication Mode", "Communication Date", "Source"],
                 leftCols: ["Project Number", "Area", "Contractor", "Details", "EWA Engineer", "Remarks"],
                 textCols: ["Project Number"]
             });
-            logActivityEntry("resub", "export", list.length + " record(s)", null, null, "Success");
+            logActivityEntry("resub", "export", RESUB_TABS[resubTab].title + ": " + list.length + " record(s)", null, null, "Success");
         }
 
         // =====================================================================

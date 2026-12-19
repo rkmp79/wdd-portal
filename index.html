@@ -1497,8 +1497,8 @@ if (typeof Chart !== "undefined") { Chart.defaults.color = "#334155"; }
         }
         #sec-ms-ewaqc .ewaqc-total-row td.ewaqc-total-val { color: #dc2626; }
         #sec-ms-ewaqc td a { color: var(--accent, #2484e4); text-decoration: underline; }
-        /* Build Updates (Activity Log tab): top-aligned cells, readable change list */
-        #alBuildTable td { vertical-align: top; }
+        /* Build Updates (Activity Log tab): vertically centred cells, readable change list */
+        #alBuildTable td { vertical-align: middle; }
         #alBuildTable td:last-child { min-width: 420px; line-height: 1.55; }
         #alBuildTable th:nth-child(1), #alBuildTable td:nth-child(1) { width: 150px; white-space: nowrap; }
         #alBuildTable th:nth-child(2), #alBuildTable td:nth-child(2) { width: 80px; }
@@ -2147,17 +2147,19 @@ if (typeof Chart !== "undefined") { Chart.defaults.color = "#334155"; }
         .inv-hero .inv-km { flex-basis: 100%; } /* km always on its own line under the metres figure */
         .inv-hero .inv-km, .inv-group-head .inv-gtotal .inv-km { font-family: var(--font); font-size: 11px; font-weight: 700; color: #717986; letter-spacing: 0; white-space: nowrap; }
         .inv-hero .inv-sub { position: relative; z-index: 1; font-size: 10.5px; color: #717986; margin-top: 8px; }
-        .inv-group-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(255px, 1fr)); gap: 14px; }
-        .inv-group { background: var(--surface); border: 1.5px solid #dbe3ec; border-radius: var(--radius); padding: 16px 18px 10px; box-shadow: var(--shadow); }
-        .inv-group-head { display: flex; align-items: center; gap: 10px; padding-bottom: 12px; margin-bottom: 6px; border-bottom: 1px dashed var(--border); }
+        .inv-group-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; }
+        .inv-group { position: relative; overflow: hidden; background: var(--surface); border: 1.5px solid #dbe3ec; border-radius: var(--radius); padding: 14px 16px 8px; box-shadow: var(--shadow); }
+        .inv-group::before { content: ''; position: absolute; left: 0; right: 0; top: 0; height: 3px; background: linear-gradient(90deg, var(--acc), var(--acc2)); }
+        .inv-group-head { display: flex; align-items: center; gap: 10px; margin: 0 0 10px; }
         .inv-group-head .inv-ico { width: 32px; height: 32px; font-size: 16px; }
-        .inv-group-head .inv-gt { font-size: 12px; font-weight: 800; color: var(--text); line-height: 1.2; }
-        .inv-group-head .inv-gs { font-size: 10px; color: #717986; margin-top: 2px; }
-        .inv-group-head .inv-gtotal { margin-left: auto; text-align: right; font-family: var(--font-mono); font-size: 18px; font-weight: 800; color: var(--acc); line-height: 1; }
-        .inv-group-head .inv-gtotal small { display: block; font-family: var(--font); font-size: 9.5px; font-weight: 700; color: #717986; margin-top: 3px; letter-spacing: .3px; }
-        .inv-row { display: grid; grid-template-columns: 58px 1fr 66px 36px; gap: 9px; align-items: center; padding: 5px 0; font-size: 12px; }
+        .inv-group-head .inv-gt { font-size: 12.5px; font-weight: 800; color: var(--text); line-height: 1.2; }
+        .inv-group-head .inv-gs { font-size: 10.5px; color: #717986; margin-top: 2px; }
+        .inv-gtotal { display: flex; align-items: baseline; gap: 5px; font-family: var(--font-mono); font-size: 24px; font-weight: 800; color: var(--acc); line-height: 1; letter-spacing: -.4px; padding-bottom: 10px; margin-bottom: 4px; border-bottom: 1px dashed var(--border); }
+        .inv-gtotal .inv-gunit { font-family: var(--font); font-size: 11px; font-weight: 700; color: #717986; letter-spacing: 0; }
+        .inv-gtotal .inv-gcap { margin-left: auto; font-family: var(--font); font-size: 10.5px; font-weight: 600; color: #717986; letter-spacing: 0; }
+        .inv-row { display: grid; grid-template-columns: 46px 1fr 62px 32px; gap: 8px; align-items: center; padding: 4px 0; font-size: 12px; }
         .inv-row .inv-code { font-weight: 700; color: var(--text2); font-family: var(--font-mono); font-size: 11.5px; }
-        .inv-bar { height: 8px; border-radius: 99px; background: #eef2f7; overflow: hidden; }
+        .inv-bar { height: 7px; border-radius: 99px; background: #eef2f7; overflow: hidden; }
         .inv-bar > i { display: block; height: 100%; border-radius: 99px; background: linear-gradient(90deg, var(--acc), var(--acc2)); min-width: 3px; }
         .inv-row .inv-num { text-align: right; font-family: var(--font-mono); font-weight: 800; color: var(--text); }
         .inv-row .inv-pct { text-align: right; font-size: 10px; color: #717986; }
@@ -3177,12 +3179,18 @@ if (typeof Chart !== "undefined") { Chart.defaults.color = "#334155"; }
         /* Resubmissions Add form: a tidy 4-column grid so every box lines up
            (row 1: Project / Area x2 / Contractor; row 2: Team / Details x2 / EWA Engineer;
             row 3: the four date + communication boxes; row 4: Remarks). */
-        #resubEntryPanel .form-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px 16px; align-items: end; }
+        /* Resubmissions - Add New Entry: compact boxes. The form used 4 stretched columns (about 283 px a box, Area and
+           Details 581 px, Remarks the full width); now fixed 200 px columns - five boxes per row - and the long ones
+           (Area, Details = 2 columns, Remarks = 3) no longer run edge to edge. Small screens fall back to flexible columns. */
+        #resubEntryPanel .form-grid { display: grid; grid-template-columns: repeat(auto-fill, 200px); gap: 12px 14px; align-items: end; }
         #resubEntryPanel .form-grid .field { margin: 0; min-width: 0; }
+        #resubEntryPanel .form-grid .field[style*="1/-1"] { grid-column: span 3 !important; }
         #resubEntryPanel .form-grid .field label { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-        #resubEntryPanel .form-grid .field input, #resubEntryPanel .form-grid .field select { width: 100%; box-sizing: border-box; height: 36px; }
-        @media (max-width: 1000px) { #resubEntryPanel .form-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-        @media (max-width: 600px) { #resubEntryPanel .form-grid { grid-template-columns: 1fr; } #resubEntryPanel .form-grid .field { grid-column: 1 / -1 !important; } }
+        #resubEntryPanel .form-grid .field input, #resubEntryPanel .form-grid .field select { width: 100%; box-sizing: border-box; height: 32px; padding: 0 10px; }
+        @media (max-width: 760px) {
+            #resubEntryPanel .form-grid { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); }
+            #resubEntryPanel .form-grid .field[style*="1/-1"], #resubEntryPanel .form-grid .field[style*="span 2"] { grid-column: 1 / -1 !important; }
+        }
         /* Resubmissions tabs (same look as the Activity Log tabs, plus a count on each) */
         .resub-tabs { display: flex; gap: 8px; margin-bottom: 12px; flex-wrap: wrap; }
         .resub-tab-count { display: inline-block; min-width: 22px; padding: 1px 8px; margin-left: 8px; border-radius: 20px; font-size: 11px; font-weight: 700; line-height: 1.5; text-align: center; background: rgba(100, 116, 139, .18); }
@@ -3588,6 +3596,11 @@ html[data-sidebar-collapsed="1"] #sidebarToggle::before { content: "☰"; }
 .badge-survey-done { background: var(--rd-blue-tint); color: var(--blue2); }
 .badge-submitted { background: #ccfbf1; color: #0f766e; }
 .badge-partial { background: var(--rd-amber-tint); color: #92400e; }
+.prj-part-wrap { margin-top:3px; line-height:1.9; }
+.prj-part-badge { display:inline-block; margin:0 4px 0 0; padding:1px 8px; border-radius:20px; font-size:10px; font-weight:700; background:#ede9fe; color:#6d28d9; white-space:nowrap; vertical-align:middle; }
+.prj-part-badge.done { background:#dcfce7; color:#15803d; }
+.prj-part-badge.prog { background:#fef3c7; color:#92400e; }
+.prj-part-badge.hold { background:#fee2e2; color:#b91c1c; }
 .badge-pending { background: #f1f3f7; color: var(--text2); }
 .badge-not-started { background: #e8edf5; color: #475569; }
 .badge-none { background: #f1f3f7; color: var(--muted); }
@@ -4520,6 +4533,15 @@ html.wdd-unlocked #wddPinLock{display:none}
                                 <div id="f_prjExistingPreview" style="display:none;"></div>
                             </div>
                             <div class="field">
+                                <label title="Only for projects the contractor submits in parts under one Project Number. Leave as No parts for normal projects.">Part (optional)</label>
+                                <select id="f_part" onchange="wddOnPartChange()">
+                                    <option value="">No parts</option>
+                                    <option value="1">Part 1</option><option value="2">Part 2</option><option value="3">Part 3</option>
+                                    <option value="4">Part 4</option>
+                                </select>
+                                <div id="f_partInfo" style="font-size:11.5px;color:#64748b;margin-top:4px;"></div>
+                            </div>
+                            <div class="field">
                                 <label>Received</label>
                                 <input type="text" id="f_received" placeholder="e.g. 2025">
                             </div>
@@ -4606,42 +4628,50 @@ html.wdd-unlocked #wddPinLock{display:none}
 
                             <div class="form-section-label">Main Pipes</div>
                             <div class="num-field-row">
-                            <div class="field"><label>M150</label><input type="number" step="any" id="f_M150" value="" oninput="updateFieldTotals()"></div>
-                            <div class="field"><label>M160</label><input type="number" step="any" id="f_M160" value="" oninput="updateFieldTotals()"></div>
-                            <div class="field"><label>M200</label><input type="number" step="any" id="f_M200" value="" oninput="updateFieldTotals()"></div>
-                            <div class="field"><label>M300</label><input type="number" step="any" id="f_M300" value="" oninput="updateFieldTotals()"></div>
-                            <div class="field"><label>M400</label><input type="number" step="any" id="f_M400" value="" oninput="updateFieldTotals()"></div>
-                            <div class="field"><label>M500</label><input type="number" step="any" id="f_M500" value="" oninput="updateFieldTotals()"></div>
-                            <div class="field"><label>M600</label><input type="number" step="any" id="f_M600" value="" oninput="updateFieldTotals()"></div>
+                            <div class="field"><label>M150</label><input type="number" step="0.01" min="0" inputmode="decimal" id="f_M150" value="0" onfocus="this.select()" onblur="wddZeroIfEmpty(this)" onkeydown="wddDecimalKeydown(event)" oninput="wddTwoDecimalInput(this)"></div>
+                            <div class="field"><label>M160</label><input type="number" step="0.01" min="0" inputmode="decimal" id="f_M160" value="0" onfocus="this.select()" onblur="wddZeroIfEmpty(this)" onkeydown="wddDecimalKeydown(event)" oninput="wddTwoDecimalInput(this)"></div>
+                            <div class="field"><label>M200</label><input type="number" step="0.01" min="0" inputmode="decimal" id="f_M200" value="0" onfocus="this.select()" onblur="wddZeroIfEmpty(this)" onkeydown="wddDecimalKeydown(event)" oninput="wddTwoDecimalInput(this)"></div>
+                            <div class="field"><label>M300</label><input type="number" step="0.01" min="0" inputmode="decimal" id="f_M300" value="0" onfocus="this.select()" onblur="wddZeroIfEmpty(this)" onkeydown="wddDecimalKeydown(event)" oninput="wddTwoDecimalInput(this)"></div>
+                            <div class="field"><label>M400</label><input type="number" step="0.01" min="0" inputmode="decimal" id="f_M400" value="0" onfocus="this.select()" onblur="wddZeroIfEmpty(this)" onkeydown="wddDecimalKeydown(event)" oninput="wddTwoDecimalInput(this)"></div>
+                            <div class="field"><label>M500</label><input type="number" step="0.01" min="0" inputmode="decimal" id="f_M500" value="0" onfocus="this.select()" onblur="wddZeroIfEmpty(this)" onkeydown="wddDecimalKeydown(event)" oninput="wddTwoDecimalInput(this)"></div>
+                            <div class="field"><label>M600</label><input type="number" step="0.01" min="0" inputmode="decimal" id="f_M600" value="0" onfocus="this.select()" onblur="wddZeroIfEmpty(this)" onkeydown="wddDecimalKeydown(event)" oninput="wddTwoDecimalInput(this)"></div>
                             <div class="field field-total"><label>Total Length</label><input type="text" id="calc_totalMain" value="0" readonly tabindex="-1"></div>
                             </div>
 
                             <div class="form-section-label">Service Pipes</div>
                             <div class="num-field-row">
-                            <div class="field"><label>SP12</label><input type="number" step="any" id="f_SP12" value="" oninput="updateFieldTotals()"></div>
-                            <div class="field"><label>SP25</label><input type="number" step="any" id="f_SP25" value="" oninput="updateFieldTotals()"></div>
-                            <div class="field"><label>SP50</label><input type="number" step="any" id="f_SP50" value="" oninput="updateFieldTotals()"></div>
+                            <div class="field"><label>SP12</label><input type="number" step="0.01" min="0" inputmode="decimal" id="f_SP12" value="0" onfocus="this.select()" onblur="wddZeroIfEmpty(this)" onkeydown="wddDecimalKeydown(event)" oninput="wddTwoDecimalInput(this)"></div>
+                            <div class="field"><label>SP25</label><input type="number" step="0.01" min="0" inputmode="decimal" id="f_SP25" value="0" onfocus="this.select()" onblur="wddZeroIfEmpty(this)" onkeydown="wddDecimalKeydown(event)" oninput="wddTwoDecimalInput(this)"></div>
+                            <div class="field"><label>SP50</label><input type="number" step="0.01" min="0" inputmode="decimal" id="f_SP50" value="0" onfocus="this.select()" onblur="wddZeroIfEmpty(this)" onkeydown="wddDecimalKeydown(event)" oninput="wddTwoDecimalInput(this)"></div>
                             <div class="field field-total"><label>Total Length</label><input type="text" id="calc_totalService" value="0" readonly tabindex="-1"></div>
                             </div>
 
                             <div class="form-section-label">Fittings</div>
                             <div class="num-field-row">
-                            <div class="field"><label>SF12</label><input type="number" step="1" min="0" inputmode="numeric" id="f_SF12" value="" onkeydown="wddIntegerOnlyKeydown(event)" oninput="wddIntegerOnlyInput(this)"></div>
-                            <div class="field"><label>SF25</label><input type="number" step="1" min="0" inputmode="numeric" id="f_SF25" value="" onkeydown="wddIntegerOnlyKeydown(event)" oninput="wddIntegerOnlyInput(this)"></div>
-                            <div class="field"><label>F12</label><input type="number" step="1" min="0" inputmode="numeric" id="f_F12" value="" onkeydown="wddIntegerOnlyKeydown(event)" oninput="wddIntegerOnlyInput(this)"></div>
-                            <div class="field"><label>F25</label><input type="number" step="1" min="0" inputmode="numeric" id="f_F25" value="" onkeydown="wddIntegerOnlyKeydown(event)" oninput="wddIntegerOnlyInput(this)"></div>
-                            <div class="field"><label>F50</label><input type="number" step="1" min="0" inputmode="numeric" id="f_F50" value="" onkeydown="wddIntegerOnlyKeydown(event)" oninput="wddIntegerOnlyInput(this)"></div>
+                            <div class="field"><label>SF12</label><input type="number" step="1" min="0" inputmode="numeric" id="f_SF12" value="0" onfocus="this.select()" onblur="wddZeroIfEmpty(this)" onkeydown="wddIntegerOnlyKeydown(event)" oninput="wddIntegerOnlyInput(this)"></div>
+                            <div class="field"><label>SF25</label><input type="number" step="1" min="0" inputmode="numeric" id="f_SF25" value="0" onfocus="this.select()" onblur="wddZeroIfEmpty(this)" onkeydown="wddIntegerOnlyKeydown(event)" oninput="wddIntegerOnlyInput(this)"></div>
+                            <div class="field"><label>F12</label><input type="number" step="1" min="0" inputmode="numeric" id="f_F12" value="0" onfocus="this.select()" onblur="wddZeroIfEmpty(this)" onkeydown="wddIntegerOnlyKeydown(event)" oninput="wddIntegerOnlyInput(this)"></div>
+                            <div class="field"><label>F25</label><input type="number" step="1" min="0" inputmode="numeric" id="f_F25" value="0" onfocus="this.select()" onblur="wddZeroIfEmpty(this)" onkeydown="wddIntegerOnlyKeydown(event)" oninput="wddIntegerOnlyInput(this)"></div>
+                            <div class="field"><label>F50</label><input type="number" step="1" min="0" inputmode="numeric" id="f_F50" value="0" onfocus="this.select()" onblur="wddZeroIfEmpty(this)" onkeydown="wddIntegerOnlyKeydown(event)" oninput="wddIntegerOnlyInput(this)"></div>
                             <div class="field field-total"><label>Total Count</label><input type="text" id="calc_totalFittings" value="0" readonly tabindex="-1"></div>
+                            </div>
+
+                            <div class="form-section-label">Blank Saddle Details</div>
+                            <div class="num-field-row">
+                            <div class="field"><label>BS12</label><input type="number" step="1" min="0" inputmode="numeric" id="f_BS12" value="0" onfocus="this.select()" onblur="wddZeroIfEmpty(this)" onkeydown="wddIntegerOnlyKeydown(event)" oninput="wddIntegerOnlyInput(this)"></div>
+                            <div class="field"><label>BS25</label><input type="number" step="1" min="0" inputmode="numeric" id="f_BS25" value="0" onfocus="this.select()" onblur="wddZeroIfEmpty(this)" onkeydown="wddIntegerOnlyKeydown(event)" oninput="wddIntegerOnlyInput(this)"></div>
+                            <div class="field"><label>BS50</label><input type="number" step="1" min="0" inputmode="numeric" id="f_BS50" value="0" onfocus="this.select()" onblur="wddZeroIfEmpty(this)" onkeydown="wddIntegerOnlyKeydown(event)" oninput="wddIntegerOnlyInput(this)"></div>
+                            <div class="field field-total"><label>Total Count</label><input type="text" id="calc_totalBS" value="0" readonly tabindex="-1"></div>
                             </div>
 
                             <div class="form-section-label">Water Service Point</div>
                             <div class="num-field-row">
-                            <div class="field"><label>WM12</label><input type="number" step="1" min="0" inputmode="numeric" id="f_WM12" value="" onkeydown="wddIntegerOnlyKeydown(event)" oninput="wddIntegerOnlyInput(this)"></div>
-                            <div class="field"><label>WM25</label><input type="number" step="1" min="0" inputmode="numeric" id="f_WM25" value="" onkeydown="wddIntegerOnlyKeydown(event)" oninput="wddIntegerOnlyInput(this)"></div>
-                            <div class="field"><label>GM12</label><input type="number" step="1" min="0" inputmode="numeric" id="f_GM12" value="" onkeydown="wddIntegerOnlyKeydown(event)" oninput="wddIntegerOnlyInput(this)"></div>
-                            <div class="field"><label>GM25</label><input type="number" step="1" min="0" inputmode="numeric" id="f_GM25" value="" onkeydown="wddIntegerOnlyKeydown(event)" oninput="wddIntegerOnlyInput(this)"></div>
-                            <div class="field"><label>GM50</label><input type="number" step="1" min="0" inputmode="numeric" id="f_GM50" value="" onkeydown="wddIntegerOnlyKeydown(event)" oninput="wddIntegerOnlyInput(this)"></div>
-                            <div class="field"><label>Manifold</label><input type="number" step="1" min="0" inputmode="numeric" id="f_Manifold" value="" onkeydown="wddIntegerOnlyKeydown(event)" oninput="wddIntegerOnlyInput(this)"></div>
+                            <div class="field"><label>WM12</label><input type="number" step="1" min="0" inputmode="numeric" id="f_WM12" value="0" onfocus="this.select()" onblur="wddZeroIfEmpty(this)" onkeydown="wddIntegerOnlyKeydown(event)" oninput="wddIntegerOnlyInput(this)"></div>
+                            <div class="field"><label>WM25</label><input type="number" step="1" min="0" inputmode="numeric" id="f_WM25" value="0" onfocus="this.select()" onblur="wddZeroIfEmpty(this)" onkeydown="wddIntegerOnlyKeydown(event)" oninput="wddIntegerOnlyInput(this)"></div>
+                            <div class="field"><label>GM12</label><input type="number" step="1" min="0" inputmode="numeric" id="f_GM12" value="0" onfocus="this.select()" onblur="wddZeroIfEmpty(this)" onkeydown="wddIntegerOnlyKeydown(event)" oninput="wddIntegerOnlyInput(this)"></div>
+                            <div class="field"><label>GM25</label><input type="number" step="1" min="0" inputmode="numeric" id="f_GM25" value="0" onfocus="this.select()" onblur="wddZeroIfEmpty(this)" onkeydown="wddIntegerOnlyKeydown(event)" oninput="wddIntegerOnlyInput(this)"></div>
+                            <div class="field"><label>GM50</label><input type="number" step="1" min="0" inputmode="numeric" id="f_GM50" value="0" onfocus="this.select()" onblur="wddZeroIfEmpty(this)" onkeydown="wddIntegerOnlyKeydown(event)" oninput="wddIntegerOnlyInput(this)"></div>
+                            <div class="field"><label>Manifold</label><input type="number" step="1" min="0" inputmode="numeric" id="f_Manifold" value="0" onfocus="this.select()" onblur="wddZeroIfEmpty(this)" onkeydown="wddIntegerOnlyKeydown(event)" oninput="wddIntegerOnlyInput(this)"></div>
                             <div class="field field-total"><label>Total Meters</label><input type="text" id="calc_totalWsp" value="0" readonly tabindex="-1"></div>
                             </div>
 
@@ -5835,6 +5865,12 @@ html.wdd-unlocked #wddPinLock{display:none}
             </label><label style="display:flex;align-items:center;gap:6px;font-size:12px;cursor:pointer;">
               <input type="checkbox" class="field-pick-chk" value="F50" id="fp_F50"> F50
             </label><label style="display:flex;align-items:center;gap:6px;font-size:12px;cursor:pointer;">
+              <input type="checkbox" class="field-pick-chk" value="BS12" id="fp_BS12"> BS12
+            </label><label style="display:flex;align-items:center;gap:6px;font-size:12px;cursor:pointer;">
+              <input type="checkbox" class="field-pick-chk" value="BS25" id="fp_BS25"> BS25
+            </label><label style="display:flex;align-items:center;gap:6px;font-size:12px;cursor:pointer;">
+              <input type="checkbox" class="field-pick-chk" value="BS50" id="fp_BS50"> BS50
+            </label><label style="display:flex;align-items:center;gap:6px;font-size:12px;cursor:pointer;">
               <input type="checkbox" class="field-pick-chk" value="WM12" id="fp_WM12"> WM12
             </label><label style="display:flex;align-items:center;gap:6px;font-size:12px;cursor:pointer;">
               <input type="checkbox" class="field-pick-chk" value="WM25" id="fp_WM25"> WM25
@@ -5956,7 +5992,7 @@ html.wdd-unlocked #wddPinLock{display:none}
                                 <span class="topbar-badge green" id="nhcMonthlyTrendAvg" title="Average connections per month, across the months shown in this chart">Avg: —</span>
                             </div>
                         </div>
-                        <div class="chart-wrap" style="height:220px;"><canvas id="nhcMonthlyTrendChart"></canvas></div>
+                        <div class="chart-wrap" style="height:290px;"><canvas id="nhcMonthlyTrendChart"></canvas></div>
                     </div>
                     <div style="display:grid; grid-template-columns:1fr 1fr 1fr 1fr; gap:12px;">
                         <div class="card" style="margin:0; padding:14px;">
@@ -6938,7 +6974,8 @@ html.wdd-unlocked #wddPinLock{display:none}
                                 </select>
                             </div>
                             <div class="field"><label>Linked Project # (optional)</label>
-                                <input type="text" id="rem_project" placeholder="e.g. WPD20260400005" autocomplete="off">
+                                <input type="text" id="rem_project" list="reminderProjectList" placeholder="e.g. WPD20260400005" autocomplete="off">
+                                <datalist id="reminderProjectList"></datalist>
                             </div>
                             <div class="field" style="grid-column:1/-1;"><label>Note</label>
                                 <input type="text" id="rem_note" placeholder="Any additional details...">
@@ -7949,7 +7986,7 @@ html.wdd-unlocked #wddPinLock{display:none}
             "Submission Date", "Approved", "GIS Data",
             "M150", "M160", "M200", "M300", "M400", "M500", "M600",
             "SP12", "SP25", "SP50",
-            "SF12", "SF25", "F12", "F25", "F50",
+            "SF12", "SF25", "F12", "F25", "F50", "BS12", "BS25", "BS50",
             "WM12", "WM25", "GM12", "GM25", "GM50", "Manifold",
             "Remarks"
         ];
@@ -7965,7 +8002,7 @@ html.wdd-unlocked #wddPinLock{display:none}
             "Prj Number", "Area", "Contractor",
             "M150", "M160", "M200", "M300", "M400", "M500", "M600",
             "SP12", "SP25", "SP50",
-            "SF12", "SF25", "F12", "F25", "F50",
+            "SF12", "SF25", "F12", "F25", "F50", "BS12", "BS25", "BS50",
             "WM12", "WM25", "GM12", "GM25", "GM50", "Manifold"
         ];
 
@@ -7976,8 +8013,9 @@ html.wdd-unlocked #wddPinLock{display:none}
         const MAIN_FIELDS = ["M150", "M160", "M200", "M300", "M400", "M500", "M600"];
         const PIPE_FIELDS = ["SP12", "SP25", "SP50"];
         const FITTING_FIELDS = ["SF12", "SF25", "F12", "F25", "F50"];
+        const BS_FIELDS = ["BS12", "BS25", "BS50"];
         const WSP_FIELDS = ["WM12", "WM25", "GM12", "GM25", "GM50", "Manifold"];
-        const SERVICE_FIELDS = [...PIPE_FIELDS, ...FITTING_FIELDS, ...WSP_FIELDS];
+        const SERVICE_FIELDS = [...PIPE_FIELDS, ...FITTING_FIELDS, ...BS_FIELDS, ...WSP_FIELDS];
         const NUM_FIELDS = [...MAIN_FIELDS, ...SERVICE_FIELDS];
         // Build number / version / timestamp of when this copy of the app
         // was last edited — update all three whenever this file is
@@ -7985,13 +8023,34 @@ html.wdd-unlocked #wddPinLock{display:none}
         // copy rather than going stale. WDD_BUILD_VERSION is a simple
         // human-readable label (bump it on meaningful rounds of changes);
         // WDD_BUILD_NUMBER/TIMESTAMP track the exact edit.
-        const WDD_BUILD_VERSION = "v3.59";
-        const WDD_BUILD_TIMESTAMP = "11/12/2026 13:00 local time (UTC+03:00)";
-        const WDD_BUILD_NUMBER = "20261211.1300";
+        const WDD_BUILD_VERSION = "v3.77";
+        const WDD_BUILD_TIMESTAMP = "16/12/2026 12:00 local time (UTC+03:00)";
+        const WDD_BUILD_NUMBER = "20261216.1201";
         // REQUIRED BUILD CHANGELOG: update this list and the build number /
         // timestamp every time the HTML build is changed. On first load of a
         // new build, the entry is persisted to the Activity Log's Updated Values.
         const WDD_BUILD_CHANGES = [
+            "Vertical centring: the last two places that kept text at the top of the cell now centre it too - the Build Updates table (Activity Log) and the table in the Excel export preview window",
+            "Add / Edit Entry: a project can now have at most 4 parts (the Part list stops at Part 4, and the automatic next-part offer stops after Part 4)",
+            "Chat assistant now understands project parts: asking about a project shows a Parts section (each part's status, last survey date and quantities), and project lists (pending projects, filtered lists, details) show the parts next to the project number",
+            "Projects with parts now show everywhere: part badges (Part 1 - Completed, Part 2 - In Progress) in Resubmissions and Reminders next to the project number, a parts line under the project number in the Project Records print report and the QC print report, and a Parts column in the Project Records Excel export (added only when a listed project has parts)",
+            "Projects with parts: when a part is saved as Completed, the portal now offers to create the next part automatically under the same Project Number (Part 2 after Part 1, and so on, up to Part 9) with status In Progress; the project stays In Progress until every part is completed. Choose Cancel if that was the last part. The automatic creation is recorded in the Activity Log",
+            "Bug-check fixes: Reminders - the Linked Project # field now suggests project numbers as you type (the suggestion list was missing from the form). EWA QC Requests - requests on the same date are now ordered by their real last-updated date and time, so S.No no longer jumps around when updates fall in different months",
+            "Projects with parts: each part now has its own Status and Last Survey date (Add/Edit Entry shows the selected part's Status and Last Survey; switching parts keeps what was typed). The project Status is worked out from its parts - Completed only when every part is completed, otherwise In Progress / On Hold etc. - and the project Last Survey (with Month and Year) is the latest part date. Approved = Yes still closes the project",
+            "Project Records: the Prj Number cell now shows a badge for each part with its status (e.g. Part 1 - Completed in green, Part 2 - In Progress in amber); QC - Survey Completed Projects shows the same part badges under the project number. Project details window shows each part's status and last survey date",
+            "Add/Edit Entry: removed the 'Optional - leave as No parts for normal projects.' hint under the Part field",
+            "Inventory (Completed Projects Inventory Details): redesigned the five KPI group cards (Main Pipe, Service Pipe, Ferrules, Blank Saddle, Meters) - compact header with icon and title, grand total with unit and km on one line, and tighter size rows with bars and percentages",
+            "Projects with parts: new optional Part field on Add/Edit Entry. Parts live inside the one project record (same Project Number); the project inventory is the sum of its parts, a legacy single record can become Part 1 when Part 2 is added. Project details window and the Excel/PDF Statistics export show All Parts totals plus each part's own quantities",
+            "Add/Edit Entry: all inventory fields now default to 0 (also after Reset). Main and Service pipe lengths accept up to 2 decimal places; Fittings, Blank Saddle and Water Service Point counts accept whole numbers only",
+            "Inventory Excel/PDF Statistics export: sections with no counts (e.g. Blank Saddle Count, or any other group) are now left out entirely instead of showing an empty band with TOTAL 0",
+            "Inventory Details: the BS section is now named Blank Saddle Details (form, KPI card, details window, search). BS12/BS25/BS50 are included in the exported reports - Inventory Excel/PDF Statistics (Blank Saddle Count with TOTAL), table CSV/Excel/print exports and the import template",
+            "Inventory Details: BS12, BS25 and BS50 moved out of Fittings into their own BS Details section (below Fittings) with a separate Total Count; Fittings Total Count no longer includes BS. BS also has its own KPI card, details-window group and Excel/PDF Statistics section",
+            "Inventory Details (Add/Edit Entry, Fittings): new fields BS12, BS25 and BS50 added after F50 - they are included in the Fittings Total Count, the Inventory table/utility columns, field picker, search aliases, Ferrules KPI and the Excel/PDF Statistics export",
+            "WDD Project Registry (Project Records): the default Status filter now also includes Completed (Not Started, In Progress, On Hold, Completed) - when the page opens and when Reset Filters is clicked",
+            "Charts: the chosen Chart Type (Bar / Line) is now remembered after a browser refresh - NHC Dashboard Monthly Trend and Statistics Monthly Projects Count",
+            "NHC Dashboard - Monthly Trend chart redesigned like the Monthly Projects Count chart: gradient bars (or a smooth line with soft fill) with a value on every month, a THIS MONTH band, dashed grid, a dashed Average line, shared tooltip and white-background export; the printed Year summary uses the same chart",
+            "Resubmissions - Add New Entry: compact input boxes (fixed 200 px columns, five boxes per row; Area and Details take two columns, Remarks three) instead of four stretched columns",
+            "Statistics and Analysis - Monthly Projects Count chart redesigned: Projects / Maintenance / Closed as bars on a true linear left axis, NHC Connections as a pink line with soft fill on its own right axis (the log scale that made 370 and 95 look alike is gone), the current month marked with a soft band instead of fading the other months, value labels, month names over the year, a Closed series only when there is one, white-background PNG export; Bar / Line chart types kept",
             "Vacation Records - Days Since Vacation: shown as 9D when less than a month, otherwise as months and days, e.g. 3M 10D (table, Excel export and print); sorting still goes by the number of days",
             "Vacation Records: the new column is renamed from Days From Last Vacation End to Days Since Vacation (table, Excel export and print)",
             "Vacation Records - Days From Last Vacation End: now counts the days from the vacation's end date up to today (a dash for vacations that have not ended yet), so every employee gets a figure even with one vacation; before it compared with the previous vacation and showed dashes for single vacations",
@@ -8737,7 +8796,7 @@ html.wdd-unlocked #wddPinLock{display:none}
             el.style.cssText = "position:fixed;inset:0;z-index:999999;background:rgba(15,23,42,0.55);" +
                 "display:flex;align-items:center;justify-content:center;font-family:inherit;padding:20px;";
 
-            const skipKeys = new Set(["id", "Meters", "IsManifold"]);
+            const skipKeys = new Set(["id", "Meters", "IsManifold", "Parts"]);
             // For survey records specifically, this modal replicates the
             // layout used elsewhere in the app: a plain-text "Project
             // Details" list in a fixed field order (not whatever order the
@@ -8782,12 +8841,21 @@ html.wdd-unlocked #wddPinLock{display:none}
                     </div>` : "";
                 };
                 const inventoryHtml = invGroup("Pipes", [...MAIN_FIELDS, ...PIPE_FIELDS]) +
-                    invGroup("Fittings", FITTING_FIELDS) + invGroup("Meters", WSP_FIELDS);
+                    invGroup("Fittings", FITTING_FIELDS) + invGroup("Blank Saddle", BS_FIELDS) + invGroup("Meters", WSP_FIELDS);
 
+                const partsArr = Array.isArray(rec.Parts) ? rec.Parts : [];
+                const partsHtml = partsArr.length > 1 ? partsArr.map(p => {
+                    const v = p.values || {};
+                    const inner = [...MAIN_FIELDS, ...PIPE_FIELDS, ...FITTING_FIELDS, ...BS_FIELDS, ...WSP_FIELDS]
+                        .filter(k => (parseFloat(v[k]) || 0) !== 0)
+                        .map(k => `<b>${mgmtEscape(wddFieldLabel(k))}:</b> ${mgmtEscape(String(v[k]))}`).join("&nbsp;&nbsp;&nbsp;");
+                    return `<div style="margin-bottom:10px;"><div style="font-weight:700;font-size:13px;margin-bottom:3px;">Part ${p.No}${p.Status ? " – " + mgmtEscape(p.Status) : ""}${p.LastSurvey ? " <span style=\"font-weight:500;color:#64748b;\">(last survey " + mgmtEscape(dmy(p.LastSurvey)) + ")</span>" : ""}${p.Saved ? " <span style=\"font-weight:500;color:#64748b;\">(saved " + mgmtEscape(dmy(p.Saved)) + ")</span>" : ""}</div><div style="font-size:13px;color:#0f172a;">${inner || "No quantities"}</div></div>`;
+                }).join("") : "";
                 bodyHtml = `<div style="padding:20px 24px;">
                     ${projectLines}
                     ${wddLifecycleHtml(rec)}
-                    ${inventoryHtml ? `<div style="font-weight:800;font-size:15px;margin:20px 0 10px;">Inventory Details</div>${inventoryHtml}` : ""}
+                    ${inventoryHtml ? `<div style="font-weight:800;font-size:15px;margin:20px 0 10px;">Inventory Details${partsArr.length > 1 ? " (all parts combined)" : ""}</div>${inventoryHtml}` : ""}
+                    ${partsHtml ? `<div style="font-weight:800;font-size:15px;margin:20px 0 10px;">Parts (${partsArr.length})</div>${partsHtml}` : ""}
                 </div>`;
             } else {
                 const visibleKeys = Object.keys(rec).filter(k => {
@@ -9893,7 +9961,7 @@ html.wdd-unlocked #wddPinLock{display:none}
         function fmtCount(n) {
             return Math.round(Number(n || 0)).toLocaleString('en-US');
         }
-        const COUNT_FIELDS = [...FITTING_FIELDS, ...WSP_FIELDS];
+        const COUNT_FIELDS = [...FITTING_FIELDS, ...BS_FIELDS, ...WSP_FIELDS];
 
         // EWA Communication used to be free text; it's now a date. Show real
         // dates as dd/mm/yyyy and leave any older text entry exactly as saved.
@@ -10248,6 +10316,21 @@ html.wdd-unlocked #wddPinLock{display:none}
             const p = d.split("-");
             if (p.length !== 3) return { month: "", year: "" };
             return { month: MONTH_NAMES[parseInt(p[1], 10) - 1] || "", year: p[0] };
+        }
+
+        // Turns a saved "Last Updated" text ("15 Dec 2026, 12:01" or "15/12/2026, 12:01") into a number
+        // that sorts chronologically. Plain text comparison put 01 Dec before 15 Nov.
+        function wddStampKey(v) {
+            const t = String(v || "").trim();
+            let m = /^(\d{1,2})\s+([A-Za-z]{3})[a-z]*\.?,?\s+(\d{4})(?:[,\s]+(\d{1,2}):(\d{2}))?/.exec(t);
+            let d, mo, y, h, mi;
+            if (m) { d = +m[1]; mo = ({jan:1,feb:2,mar:3,apr:4,may:5,jun:6,jul:7,aug:8,sep:9,oct:10,nov:11,dec:12})[m[2].toLowerCase()]; y = +m[3]; h = +(m[4] || 0); mi = +(m[5] || 0); }
+            else {
+                m = /^(\d{1,2})\/(\d{1,2})\/(\d{4})(?:[,\s]+(\d{1,2}):(\d{2}))?/.exec(t);
+                if (!m) return 0;
+                d = +m[1]; mo = +m[2]; y = +m[3]; h = +(m[4] || 0); mi = +(m[5] || 0);
+            }
+            return mo ? ((((y * 100 + mo) * 100 + d) * 100 + h) * 100 + mi) : 0;
         }
 
         function nowStamp() {
@@ -11847,6 +11930,156 @@ html.wdd-unlocked #wddPinLock{display:none}
             recvEl.value = dateEl.value.slice(0, 4);
         }
 
+        // ---- Project parts (optional) -------------------------------------------------
+        // One project number, one record. A project submitted in parts keeps each part's own
+        // inventory in record.Parts; the record's normal inventory fields always hold the SUM of
+        // all parts, so every table, KPI and export keeps working unchanged.
+        let wddFormParts = [];      // saved parts of the record being edited
+        let wddFormLegacy = null;   // inventory of an existing record that has no parts yet
+        let wddPartDrafts = {};     // unsaved per-part figures while switching parts in the form
+        let wddCurrentPart = "";
+        let wddPartMeta = {};       // unsaved per-part Status / Last Survey while switching parts in the form
+        let wddFormRec = { status: "", date: "" };   // the record's own Status / Last Survey when it was opened (used for parts saved before per-part status existed)
+        function wddReadFormInventory() {
+            const o = {};
+            NUM_FIELDS.forEach(f => { const v = parseFloat(getFieldValue("f_" + f)); o[f] = isNaN(v) ? 0 : v; });
+            return o;
+        }
+        function wddWriteFormInventory(vals) {
+            NUM_FIELDS.forEach(f => {
+                const el = document.getElementById("f_" + f);
+                const v = vals && vals[f] !== undefined && vals[f] !== "" ? vals[f] : 0;
+                if (el) el.value = String(v);
+            });
+            updateFieldTotals();
+        }
+        // Parts of a project by Project Number (looked up in the registry). Used by every module that lists projects.
+        function wddPartsForPrj(prj) {
+            try {
+                const key = String(prj || "").replace(/\s+/g, "").toLowerCase();
+                if (!key) return [];
+                const rec = records.find(x => String(x["Prj Number"] || "").replace(/\s+/g, "").toLowerCase() === key);
+                return rec && Array.isArray(rec.Parts) ? rec.Parts.filter(p => p && p.No !== undefined && p.No !== null && p.No !== "") : [];
+            } catch (e) { return []; }
+        }
+        // Plain text for print pages and Excel: "Part 1 - Completed; Part 2 - In Progress"
+        function wddPartsText(rec) {
+            const list = rec && Array.isArray(rec.Parts) ? rec.Parts.filter(p => p && p.No !== undefined && p.No !== null && p.No !== "") : [];
+            return list.map(p => "Part " + p.No + (p.Status ? " - " + p.Status : "")).join("; ");
+        }
+        function wddPartsTextForPrj(prj) {
+            return wddPartsForPrj(prj).map(p => "Part " + p.No + (p.Status ? " - " + p.Status : "")).join("; ");
+        }
+        function wddPrintPartsLine(txt) {
+            return txt ? `<div style="font-size:8.5px;font-weight:600;color:#6d28d9;margin-top:2px;">${escHtml(txt)}</div>` : "";
+        }
+
+        function wddPartInfo() {
+            const el = document.getElementById("f_partInfo");
+            if (!el) return;
+            const cur = wddCurrentPart;
+            const saved = wddFormParts.map(p => "Part " + p.No).join(", ");
+            if (cur) el.textContent = (saved ? "Saved: " + saved + ". " : "") + "The quantities, Status and Last Survey below belong to Part " + cur + ". The project total is the sum of all parts, and the project shows Completed only when every part is completed.";
+            else el.textContent = "";
+        }
+        function wddOnPartChange() {
+            const sel = document.getElementById("f_part");
+            const next = sel.value, prev = wddCurrentPart;
+            if (next === "" && wddFormParts.length) { alert("This project already has parts - choose a part."); sel.value = prev; return; }
+            if (prev) { wddPartDrafts[prev] = wddReadFormInventory(); wddPartMeta[prev] = { status: getFieldValue("f_status"), date: getFieldValue("f_date") }; }
+            wddCurrentPart = next;
+            if (next !== "") {
+                const saved = wddFormParts.find(p => String(p.No) === next);
+                // Status and Last Survey belong to the selected part
+                let meta = null;
+                if (wddPartMeta[next]) meta = wddPartMeta[next];
+                else if (saved) meta = { status: saved.Status !== undefined ? saved.Status : wddFormRec.status, date: saved.LastSurvey !== undefined ? saved.LastSurvey : wddFormRec.date };
+                else if (editingPrj !== null && wddFormLegacy && next === "1") meta = { status: wddFormRec.status, date: wddFormRec.date };
+                else if (prev || editingPrj !== null) meta = { status: "In Progress", date: "" };
+                if (meta) {
+                    const stEl = document.getElementById("f_status"), dtEl = document.getElementById("f_date");
+                    if (stEl) stEl.value = meta.status || "In Progress";
+                    if (dtEl) dtEl.value = meta.date || "";
+                }
+                if (wddPartDrafts[next]) wddWriteFormInventory(wddPartDrafts[next]);
+                else if (saved) wddWriteFormInventory(saved.values);
+                else if (editingPrj !== null && wddFormLegacy) wddWriteFormInventory(next === "1" ? wddFormLegacy : null);
+                else if (prev || editingPrj !== null) wddWriteFormInventory(null);
+                // brand-new record with nothing switched yet: keep whatever was typed
+            }
+            wddPartInfo();
+        }
+        window.wddOnPartChange = wddOnPartChange;
+        // Called by saveEntry: folds the selected part into record.Parts and sets the record's
+        // inventory fields to the sum of all parts. Returns false if the save must stop.
+        let wddAutoPartMsg = "";
+        function wddApplyParts(data) {
+            const part = getFieldValue("f_part");
+            if (part === "") {
+                if (wddFormParts.length) { alert("This project has parts. Choose the part you are updating before saving."); return false; }
+                return true;
+            }
+            wddPartDrafts[part] = wddReadFormInventory();
+            const nonzero = o => NUM_FIELDS.some(f => Number(o[f] || 0));
+            const same = (a, b) => NUM_FIELDS.every(f => Number(a[f] || 0) === Number(b[f] || 0));
+            const today = new Date().toISOString().slice(0, 10);
+            const parts = wddFormParts.map(p => ({ ...p, values: { ...p.values } }));
+            if (!parts.length && wddFormLegacy && nonzero(wddFormLegacy) && !wddPartDrafts["1"]) {
+                parts.push({ No: 1, values: { ...wddFormLegacy }, Saved: data["Last Survey"] || today });
+            }
+            Object.keys(wddPartDrafts).forEach(k => {
+                const n = Number(k), vals = wddPartDrafts[k];
+                const i = parts.findIndex(p => p.No === n);
+                if (i === -1) { if (k === part || nonzero(vals)) parts.push({ No: n, values: vals, Saved: today }); }
+                else if (!same(parts[i].values, vals)) parts[i] = { No: n, values: vals, Saved: today };
+            });
+            parts.sort((a, b) => a.No - b.No);
+            // Per-part Status and Last Survey
+            wddPartMeta[part] = { status: getFieldValue("f_status"), date: getFieldValue("f_date") };
+            parts.forEach(p => {
+                const m = wddPartMeta[String(p.No)];
+                if (m) { p.Status = m.status; p.LastSurvey = m.date; }
+                else {
+                    if (p.Status === undefined) p.Status = wddFormRec.status;
+                    if (p.LastSurvey === undefined) p.LastSurvey = wddFormRec.date;
+                }
+            });
+            if (parts.some(p => isFutureDateStr(p.LastSurvey))) { alert("Last Survey date cannot be in the future."); return false; }
+            // Part just marked Completed -> start the next part automatically (same Project Number).
+            // OK = create it (project stays In Progress); Cancel = this was the last part.
+            wddAutoPartMsg = "";
+            const curPart = parts.find(p => String(p.No) === String(part));
+            const savedBefore = wddFormParts.find(p => String(p.No) === String(part));
+            const prevStatus = savedBefore ? savedBefore.Status : (wddFormLegacy && String(part) === "1" ? wddFormRec.status : "");
+            const doneSt = ["Completed", "Submitted", "Closed"];
+            const nextNo = Number(part) + 1;
+            if (curPart && doneSt.includes(curPart.Status || "") && !doneSt.includes(prevStatus || "") &&
+                nextNo <= 4 && !parts.some(p => p.No === nextNo) &&
+                confirm("Part " + part + " is Completed.\n\nCreate Part " + nextNo + " now for the same project number (status In Progress)?\n\nOK = Yes, create Part " + nextNo + "\nCancel = No, Part " + part + " was the last part")) {
+                const empty = {}; NUM_FIELDS.forEach(f => { empty[f] = 0; });
+                parts.push({ No: nextNo, values: empty, Saved: today, Status: "In Progress", LastSurvey: "" });
+                parts.sort((a, b) => a.No - b.No);
+                wddAutoPartMsg = "Part " + nextNo + " created automatically after Part " + part + " was completed (In Progress)";
+            }
+            NUM_FIELDS.forEach(f => {
+                data[f] = Math.round(parts.reduce((t, p) => t + Number(p.values[f] || 0), 0) * 100) / 100;
+            });
+            // Project level Status and Last Survey come from the parts
+            if (String(data.Approved || "").trim().toUpperCase() !== "YES" && data.Status !== "Closed") {
+                const done = ["Completed", "Submitted", "Closed"], sts = parts.map(p => p.Status || "");
+                if (sts.every(x => done.includes(x))) data.Status = String(data["Submission Date"] || "").trim() ? "Submitted" : "Completed";
+                else data.Status = ["In Progress", "On Hold", "Not Started", "Partial", "Cancelled"].find(o => sts.includes(o)) || "In Progress";
+            }
+            const pDates = parts.map(p => p.LastSurvey).filter(Boolean).sort();
+            if (pDates.length) {
+                data["Last Survey"] = pDates[pDates.length - 1];
+                const my = deriveMonthYear(data["Last Survey"]);
+                data.Month = my.month; data.Year = my.year;
+            }
+            data.Parts = parts;
+            return true;
+        }
+
         function collectFormData() {
             const prj = getFieldValue("f_prj").replace(/\s+/g, "");
             if (!prj) { alert("Prj Number is required."); return null; }
@@ -11903,6 +12136,7 @@ html.wdd-unlocked #wddPinLock{display:none}
         function saveEntry() {
             const data = collectFormData();
             if (!data) return;
+            if (!wddApplyParts(data)) return;
             const totalPipe = NUM_FIELDS.reduce((s, f) => s + Number(data[f] || 0), 0);
             // Utility/pipe measurements aren't expected until GIS Data is
             // ready (that only happens once QC is completed) — warning
@@ -11950,6 +12184,11 @@ html.wdd-unlocked #wddPinLock{display:none}
                 trackActivity('survey', 'added', 1, data["Prj Number"]);
             }
             saveData();
+            if (wddAutoPartMsg) {
+                try { logActivityEntry("survey", "edited", data["Prj Number"] + ": " + wddAutoPartMsg, null, null, "Success"); } catch (e) {}
+                alert(wddAutoPartMsg + ".\n\nProject " + data["Prj Number"] + " stays In Progress until every part is completed.");
+                wddAutoPartMsg = "";
+            }
             if (data["GIS Data"]) syncGisDataToQcRecords(data["Prj Number"], data["GIS Data"]);
             if (data["Submission Date"]) syncSubmissionDateToQcRecords(data["Prj Number"], data["Submission Date"]);
             if (data["Last Survey"] !== oldLastSurvey) {
@@ -11996,6 +12235,24 @@ html.wdd-unlocked #wddPinLock{display:none}
         // "3999" — 1000x too large — one keystroke at a time). Blocking the
         // keypress means what's on screen always matches exactly what was
         // typed.
+        // Pipe lengths (Main / Service): digits with at most 2 decimals.
+        function wddDecimalKeydown(e) {
+            if ([",", "e", "E", "+", "-"].includes(e.key)) e.preventDefault();
+        }
+        window.wddDecimalKeydown = wddDecimalKeydown;
+        function wddTwoDecimalInput(el) {
+            let v = el.value;
+            const m = v.match(/^\d*\.?\d{0,2}/);
+            let t = m ? m[0] : "";
+            t = t.replace(/^0+(?=\d)/, "");
+            if (t !== v) el.value = t;
+            updateFieldTotals();
+        }
+        window.wddTwoDecimalInput = wddTwoDecimalInput;
+        // Leaving a numeric field blank puts the default 0 back.
+        function wddZeroIfEmpty(el) { if (el.value === "" || isNaN(parseFloat(el.value))) el.value = "0"; updateFieldTotals(); }
+        window.wddZeroIfEmpty = wddZeroIfEmpty;
+
         function wddIntegerOnlyKeydown(e) {
             if ([".", ",", "e", "E", "+", "-"].includes(e.key)) e.preventDefault();
         }
@@ -12010,7 +12267,7 @@ html.wdd-unlocked #wddPinLock{display:none}
             let v = el.value;
             const cut = v.search(/[.eE]/);
             if (cut !== -1) v = v.slice(0, cut);
-            v = v.replace(/[^0-9]/g, "");
+            v = v.replace(/[^0-9]/g, "").replace(/^0+(?=\d)/, "");
             if (v !== el.value) el.value = v;
             updateFieldTotals();
         }
@@ -12026,11 +12283,16 @@ html.wdd-unlocked #wddPinLock{display:none}
             set("calc_totalMain", sum(MAIN_FIELDS));
             set("calc_totalService", sum(PIPE_FIELDS));
             set("calc_totalFittings", sum(FITTING_FIELDS));
+            set("calc_totalBS", sum(BS_FIELDS));
             set("calc_totalWsp", sum(WSP_FIELDS));
         }
 
         function resetForm() {
             document.querySelectorAll("#entryForm input").forEach(inp => { inp.value = ""; });
+            NUM_FIELDS.forEach(f => { const el = document.getElementById("f_" + f); if (el) el.value = "0"; });
+            wddFormParts = []; wddFormLegacy = null; wddPartDrafts = {}; wddCurrentPart = ""; wddPartMeta = {}; wddFormRec = { status: "", date: "" };
+            const partSelReset = document.getElementById("f_part"); if (partSelReset) partSelReset.value = "";
+            wddPartInfo();
             document.getElementById("f_prj").value = "";
             // New entries start as "In Progress" (editing an existing one keeps its own status).
             document.getElementById("f_status").value = "In Progress";
@@ -12093,6 +12355,26 @@ html.wdd-unlocked #wddPinLock{display:none}
             set("f_approved", r["Approved"] || "");
             set("f_gisData", r["GIS Data"] || "");
             NUM_FIELDS.forEach(f => set("f_" + f, r[f] !== undefined ? r[f] : 0));
+            wddFormParts = (Array.isArray(r.Parts) ? r.Parts : []).map(p => ({ ...p, values: { ...p.values } }));
+            wddPartDrafts = {};
+            wddPartMeta = {};
+            wddFormRec = { status: r["Status"] === "Pending" ? "In Progress" : (r["Status"] || ""), date: r["Last Survey"] || "" };
+            wddFormLegacy = null;
+            const partSel = document.getElementById("f_part");
+            if (wddFormParts.length) {
+                const last = wddFormParts[wddFormParts.length - 1];
+                if (partSel) partSel.value = String(last.No);
+                wddCurrentPart = String(last.No);
+                wddWriteFormInventory(last.values);
+                if (last.Status !== undefined) set("f_status", last.Status);
+                if (last.LastSurvey !== undefined) set("f_date", last.LastSurvey);
+            } else {
+                wddFormLegacy = {};
+                NUM_FIELDS.forEach(f => { wddFormLegacy[f] = Number(r[f] || 0); });
+                if (partSel) partSel.value = "";
+                wddCurrentPart = "";
+            }
+            wddPartInfo();
             updateFieldTotals();
             const preview = document.getElementById("f_prjExistingPreview");
             if (preview) { preview.style.display = "none"; preview.innerHTML = ""; }
@@ -12688,6 +12970,8 @@ html.wdd-unlocked #wddPinLock{display:none}
         // filter field to any of those three, add its clear-out here too —
         // it's easy to update only the view you're working on and miss that
         // this function also drives the other two.
+        // Default Status view of WDD Project Records (opening the page and the Reset button): active work plus Completed.
+        const RECORDS_DEFAULT_STATUSES = ["Not Started", "In Progress", "On Hold", "Completed"];
         function resetFilters() {
             recordsPrjWhitelist = null;
             recordsWhitelistLabel = "";
@@ -12696,8 +12980,8 @@ html.wdd-unlocked #wddPinLock{display:none}
             document.getElementById("filterMonth").value = "";
             const dataIssuesChk = document.getElementById("filterDataIssues");
             if (dataIssuesChk) dataIssuesChk.checked = false;
-            // Reset status to the default active-work view; clear the other multi-select filters.
-            setMultiValues("filterStatus", ["Not Started", "In Progress", "On Hold"]);
+            // Reset status to the default view; clear the other multi-select filters.
+            setMultiValues("filterStatus", RECORDS_DEFAULT_STATUSES);
             ["filterCategory", "filterTeam", "filterGis", "filterSubmission", "filterApproved", "filterResubmission"].forEach(clearMultiValues);
             // Project Records' own default view is the current Received
             // Year, not "no filter" — restore that instead of clearing to
@@ -13065,7 +13349,15 @@ html.wdd-unlocked #wddPinLock{display:none}
                         const flag = recordHasDateAnomaly(r) ?
                             ` <span class="date-issue-flag" title="Submitted ${dmy(r["Submission Date"])} is before Last Survey ${dmy(r["Last Survey"])} — check for a possible day/month swap.">⚠️</span>` :
                             "";
-                        td.innerHTML = escHtml(cleanTrim(r[c])) + flag;
+                        // Show each Part of this project with its own status (set in Add / Edit Entry).
+                        const partList = (Array.isArray(r.Parts) ? r.Parts : []).filter(p => p && p.No !== undefined && p.No !== null && p.No !== "");
+                        const partBadge = partList.length ? `<div class="prj-part-wrap">` + partList.map(p => {
+                            const st = p.Status || "";
+                            const cls = !st ? "" : (["Completed", "Submitted", "Closed"].includes(st) ? " done" : (st === "On Hold" || st === "Cancelled" ? " hold" : " prog"));
+                            const tip = "Part " + p.No + (st ? " - " + st : "") + (p.LastSurvey ? " (Last Survey " + dmy(p.LastSurvey) + ")" : "") + ". Quantities shown in the row are the sum of all parts.";
+                            return `<span class="prj-part-badge${cls}" title="${escHtml(tip)}">Part ${escHtml(p.No)}${st ? " · " + escHtml(st) : ""}</span>`;
+                        }).join("") + `</div>` : "";
+                        td.innerHTML = escHtml(cleanTrim(r[c])) + partBadge + flag;
                     } else if (DATE_FIELDS.includes(c)) td.textContent = r[c] ? dmy(r[c]) : "";
                     else if (c === "Category") {
                         // Only badge-highlight the categories that are genuinely
@@ -13156,6 +13448,7 @@ html.wdd-unlocked #wddPinLock{display:none}
             { title: "Main Pipe Length", short: "Main Pipe", unit: "m", ico: "📏", fields: MAIN_FIELDS, count: false, acc: "#1a6bc4", acc2: "#60a5fa" },
             { title: "Service Pipe Length", short: "Service Pipe", unit: "m", ico: "🚰", fields: PIPE_FIELDS, count: false, acc: "#0891b2", acc2: "#67e8f9" },
             { title: "Ferrules", short: "Ferrules", unit: "nos", ico: "🔗", fields: FITTING_FIELDS, count: true, acc: "#d97706", acc2: "#fcd34d" },
+            { title: "Blank Saddle", short: "Blank Saddle", unit: "nos", ico: "🔩", fields: BS_FIELDS, count: true, acc: "#0d9488", acc2: "#5eead4" },
             { title: "Meters", short: "Meters", unit: "nos", ico: "💧", fields: WSP_FIELDS.filter(f => f !== "Manifold"), count: true, acc: "#7c3aed", acc2: "#c4b5fd" },
         ];
         function renderUtilityKpis(list) {
@@ -13188,8 +13481,9 @@ html.wdd-unlocked #wddPinLock{display:none}
                     `<span class="inv-num">${fmt(r.v, g.count)}</span><span class="inv-pct">${total ? Math.round(r.v / total * 100) : 0}%</span></div>`).join("");
                 groupHtml += `<div class="inv-group" style="--acc:${g.acc};--acc2:${g.acc2};">` +
                     `<div class="inv-group-head"><div class="inv-ico">${g.ico}</div><div><div class="inv-gt">${g.title}</div>` +
-                    `<div class="inv-gs">${rows.filter(r => r.v > 0).length} of ${rows.length} sizes in use</div></div>` +
-                    `<div class="inv-gtotal">${fmt(total, g.count)}<small>${g.unit === "m" ? "METRES " + kmText(total) : "NOS"} · GRAND TOTAL</small></div></div>` +
+                    `<div class="inv-gs">${rows.filter(r => r.v > 0).length} of ${rows.length} sizes in use</div></div></div>` +
+                    `<div class="inv-gtotal">${fmt(total, g.count)}<span class="inv-gunit">${g.unit}</span>` +
+                    `<span class="inv-gcap">${g.unit === "m" ? kmText(total).replace(/[()]/g, "") : "grand total"}</span></div>` +
                     (body || '<div class="inv-empty">No quantities recorded</div>') + `</div>`;
             });
             wrap.innerHTML = `<div class="inv-kpi-title"><b>Inventory Dashboard</b><span>${plural(list.length)} shown below · follows the filters above</span></div>` +
@@ -13943,7 +14237,12 @@ html.wdd-unlocked #wddPinLock{display:none}
         }
         let chartInstance = null;
         let chartYearDefaulted = false;
-        let chartType = "bar";
+        // A chosen chart type (Bar / Line) is remembered in this browser, so it is still selected after a refresh.
+        function wddLoadChoice(key, allowed, fallback) {
+            try { const v = localStorage.getItem(key); return allowed.includes(v) ? v : fallback; } catch (e) { return fallback; }
+        }
+        function wddSaveChoice(key, value) { try { localStorage.setItem(key, value); } catch (e) { /* storage full or blocked: keep working */ } }
+        let chartType = wddLoadChoice("wdd_stats_chart_type", ["bar", "line"], "bar");
 
         function updateChartYearOptions() {
             const sel = document.getElementById("chartFilterYear");
@@ -13967,6 +14266,7 @@ html.wdd-unlocked #wddPinLock{display:none}
 
         function setChartType(type) {
             chartType = type === "line" ? "line" : "bar";
+            wddSaveChoice("wdd_stats_chart_type", chartType);
             renderChart(records);
         }
 
@@ -14125,204 +14425,153 @@ html.wdd-unlocked #wddPinLock{display:none}
                 return;
             }
 
-            const ctx2 = canvas.getContext("2d");
-            // Lighter gradient tones, matching the Year-wise chart's look —
-            // brighter top stop fading to the accent color at the bottom,
-            // instead of the previous flat medium-to-dark blue/pink.
-            const gradProj = ctx2.createLinearGradient(0, 0, 0, 320);
-            gradProj.addColorStop(0, "#60a5fa");
-            gradProj.addColorStop(1, "#2484e4");
-            const gradMaint = ctx2.createLinearGradient(0, 0, 0, 320);
-            gradMaint.addColorStop(0, "#22d3ee");
-            gradMaint.addColorStop(1, "#0891b2");
-            const gradNHC = ctx2.createLinearGradient(0, 0, 0, 320);
-            gradNHC.addColorStop(0, "#f9a8d4");
-            gradNHC.addColorStop(1, "#ec4899");
-            const gradClosed = ctx2.createLinearGradient(0, 0, 0, 320);
-            gradClosed.addColorStop(0, "#6ee7b7");
-            gradClosed.addColorStop(1, "#047857");
-
-            // Bar height must be strictly proportional to the real value
-            // everywhere on this chart (e.g. 370 noticeably taller than 12,
-            // 12 taller than 3) — so all four series share ONE axis, sized
-            // to the true combined max. NHC counts used to get their own
-            // separate axis to avoid dwarfing the other three, but that
-            // meant two bars could look similarly tall despite very
-            // different real values, since each was scaled against its own
-            // axis rather than one shared, honest scale.
-            const maxVal1 = Math.max(1, ...projectCounts, ...maintCounts, ...closedCounts, ...nhcCounts);
-            const suggestedMax1 = Math.ceil(maxVal1 * 1.25) + 1;
-
-            // Same "highlight the current one, dim the rest" treatment as the
-            // Year-wise chart (which dims every year except the one picked in
-            // its Year dropdown) — here the current calendar month is the
-            // one that stays full-color, since this chart doesn't have a
-            // month picker of its own. Only kicks in when the current month
-            // is actually one of the visible bars (e.g. not when looking at
-            // a past year) — otherwise every month stays full color, same as
-            // Year-wise falls back to full color for "All Years".
+            // ---------------------------------------------------------------
+            // Monthly chart - combo design:
+            //  - bars (LEFT axis, true linear scale): Projects Completed, Maintenance Jobs, Closed Projects
+            //  - line with soft fill (RIGHT axis): NHC Connections - NHC counts are often 20-30x the others,
+            //    so they get their own labelled axis instead of squashing the bars or forcing a log scale
+            //    (a log scale made 370 and 95 look alike). Every point also carries its number.
+            //  - the current month is marked with a soft band instead of fading every other month.
+            // ---------------------------------------------------------------
+            const C = { proj: "#2563eb", projLight: "#60a5fa", maint: "#0891b2", maintLight: "#22d3ee", closed: "#059669", closedLight: "#34d399", nhc: "#db2777", nhcLight: "#f472b6" };
+            const hasNhc = nhcCounts.some(v => v > 0);
+            const hasClosed = closedCounts.some(v => v > 0);
+            const multiYear = new Set(keys.map(k => k.slice(0, 4))).size > 1;
+            const axisLabels = keys.map(k => { // "Jan" for one year, "Jan" over "2026" when several years are shown
+                const mon = shortMonName(MONTH_NAMES[parseInt(k.slice(5, 7), 10) - 1]);
+                return multiYear ? [mon, k.slice(0, 4)] : mon;
+            });
             const now = new Date();
-            const currentMonthKey = now.getFullYear() + "-" + String(now.getMonth() + 1).padStart(2, "0");
-            const hasCurrentMonth = keys.includes(currentMonthKey);
-            const mutedProj = "rgba(96,165,250,0.3)";
-            const mutedMaint = "rgba(34,211,238,0.3)";
-            const mutedNHC = "rgba(249,168,212,0.3)";
-            const mutedClosed = "rgba(110,231,183,0.3)";
-            const projColors = hasCurrentMonth ? keys.map(k => k === currentMonthKey ? gradProj : mutedProj) : gradProj;
-            const maintColors = hasCurrentMonth ? keys.map(k => k === currentMonthKey ? gradMaint : mutedMaint) : gradMaint;
-            const nhcColors = hasCurrentMonth ? keys.map(k => k === currentMonthKey ? gradNHC : mutedNHC) : gradNHC;
-            const closedColors = hasCurrentMonth ? keys.map(k => k === currentMonthKey ? gradClosed : mutedClosed) : gradClosed;
-
+            const nowIdx = keys.indexOf(now.getFullYear() + "-" + String(now.getMonth() + 1).padStart(2, "0"));
             const isLine = chartType === "line";
-            const dsBase1 = isLine ? {
-                label: "Projects Completed",
-                data: projectCounts,
-                borderColor: "#1a6bc4",
-                backgroundColor: "rgba(36,132,228,0.15)",
-                pointBackgroundColor: "#1a6bc4",
-                pointRadius: 4,
-                pointHoverRadius: 6,
-                borderWidth: 2.5,
-                tension: 0.35,
-                fill: true,
-                yAxisID: "y"
-            } : {
-                label: "Projects Completed",
-                data: projectCounts,
-                backgroundColor: projColors,
-                hoverBackgroundColor: "#124e8f",
-                borderRadius: 10,
-                borderSkipped: false,
-                barPercentage: 0.85,
-                categoryPercentage: 0.7,
-                minBarLength: 18,
-                yAxisID: "y"
+
+            const vGrad = (c1, c2) => ctx => {
+                const { chart } = ctx, area = chart.chartArea;
+                if (!area) return c2;
+                const g = chart.ctx.createLinearGradient(0, area.top, 0, area.bottom);
+                g.addColorStop(0, c1); g.addColorStop(1, c2);
+                return g;
             };
-            const dsBase2 = isLine ? {
-                label: "Maintenance Jobs",
-                data: maintCounts,
-                borderColor: "#0891b2",
-                backgroundColor: "rgba(34,211,238,0.15)",
-                pointBackgroundColor: "#0891b2",
-                pointRadius: 4,
-                pointHoverRadius: 6,
-                borderWidth: 2.5,
-                tension: 0.35,
-                fill: true,
-                yAxisID: "y"
+            const barSeries = (label, data, light, dark, hover) => isLine ? {
+                type: "line", label, data, order: 1, yAxisID: "y",
+                borderColor: dark, backgroundColor: vGrad(light + "66", light + "00"), fill: true,
+                pointBackgroundColor: "#fff", pointBorderColor: dark, pointBorderWidth: 2, pointRadius: 4, pointHoverRadius: 6,
+                borderWidth: 2.5, cubicInterpolationMode: "monotone"
             } : {
-                label: "Maintenance Jobs",
-                data: maintCounts,
-                backgroundColor: maintColors,
-                hoverBackgroundColor: "#065f76",
-                borderRadius: 10,
-                borderSkipped: false,
-                barPercentage: 0.85,
-                categoryPercentage: 0.7,
-                minBarLength: 18,
-                yAxisID: "y"
+                type: "bar", label, data, order: 1, yAxisID: "y",
+                backgroundColor: vGrad(light, dark), hoverBackgroundColor: hover,
+                borderRadius: { topLeft: 8, topRight: 8 }, borderSkipped: "bottom",
+                barPercentage: 0.92, categoryPercentage: 0.74, maxBarThickness: 30
             };
-            const dsBase3 = isLine ? {
-                label: "NHC Connections",
-                data: nhcCounts,
-                borderColor: "#be185d",
-                backgroundColor: "rgba(244,114,182,0.15)",
-                pointBackgroundColor: "#be185d",
-                pointRadius: 4,
-                pointHoverRadius: 6,
-                borderWidth: 2.5,
-                tension: 0.35,
-                fill: true,
-                yAxisID: "y"
-            } : {
-                label: "NHC Connections",
-                data: nhcCounts,
-                backgroundColor: nhcColors,
-                hoverBackgroundColor: "#9d174d",
-                borderRadius: 10,
-                borderSkipped: false,
-                barPercentage: 0.85,
-                categoryPercentage: 0.7,
-                minBarLength: 18,
-                yAxisID: "y"
+            const datasets = [
+                barSeries("Projects Completed", projectCounts, C.projLight, C.proj, "#1e40af"),
+                barSeries("Maintenance Jobs", maintCounts, C.maintLight, C.maint, "#0e7490")
+            ];
+            if (hasClosed) datasets.push(barSeries("Closed Projects", closedCounts, C.closedLight, C.closed, "#047857"));
+            // months before the first NHC record are "no data yet", not zero: leave them off the line
+            const firstNhc = nhcCounts.findIndex(v => v > 0);
+            const nhcLine = nhcCounts.map((v, i) => i < firstNhc ? null : v);
+            if (hasNhc) datasets.push({
+                type: "line", label: "NHC Connections (right axis)", data: nhcLine, order: 0, yAxisID: "y1", cubicInterpolationMode: "monotone",
+                borderColor: C.nhc, backgroundColor: vGrad(C.nhcLight + "55", C.nhcLight + "00"), fill: true,
+                pointBackgroundColor: "#fff", pointBorderColor: C.nhc, pointBorderWidth: 2.5, pointRadius: 4.5, pointHoverRadius: 7,
+                borderWidth: 3
+            });
+            const seriesColor = { "Projects Completed": C.proj, "Maintenance Jobs": C.maint, "Closed Projects": C.closed, "NHC Connections (right axis)": C.nhc };
+
+            const nowBand = {
+                id: "mcNowBand",
+                beforeDatasetsDraw(chart) {
+                    if (nowIdx < 0) return;
+                    const { ctx, chartArea, scales } = chart, x = scales.x;
+                    const step = keys.length > 1 ? Math.abs(x.getPixelForValue(1) - x.getPixelForValue(0)) : chartArea.width;
+                    const cx = x.getPixelForValue(nowIdx);
+                    ctx.save();
+                    ctx.fillStyle = "rgba(37,99,235,0.08)";
+                    ctx.fillRect(cx - step / 2, chartArea.top, step, chartArea.bottom - chartArea.top);
+                    ctx.fillStyle = "#2563eb";
+                    ctx.font = "700 9px Segoe UI";
+                    ctx.textAlign = "center";
+                    ctx.fillText("THIS MONTH", cx, chartArea.top + 11);
+                    ctx.restore();
+                }
             };
-            const dsBase4 = isLine ? {
-                label: "Closed Projects",
-                data: closedCounts,
-                borderColor: "#047857",
-                backgroundColor: "rgba(110,231,183,0.15)",
-                pointBackgroundColor: "#047857",
-                pointRadius: 4,
-                pointHoverRadius: 6,
-                borderWidth: 2.5,
-                tension: 0.35,
-                fill: true,
-                yAxisID: "y"
-            } : {
-                label: "Closed Projects",
-                data: closedCounts,
-                backgroundColor: closedColors,
-                hoverBackgroundColor: "#065f46",
-                borderRadius: 10,
-                borderSkipped: false,
-                barPercentage: 0.85,
-                categoryPercentage: 0.7,
-                minBarLength: 18,
-                yAxisID: "y"
+            const whiteBg = { // so an exported PNG has a white background, not a transparent one
+                id: "mcWhiteBg",
+                beforeDraw(chart) { const { ctx, width, height } = chart; ctx.save(); ctx.globalCompositeOperation = "destination-over"; ctx.fillStyle = "#ffffff"; ctx.fillRect(0, 0, width, height); ctx.restore(); }
+            };
+            const valueLabels = {
+                id: "mcValueLabels",
+                afterDatasetsDraw(chart) {
+                    const { ctx } = chart;
+                    ctx.save();
+                    ctx.font = "700 10.5px Segoe UI";
+                    ctx.textAlign = "center";
+                    ctx.textBaseline = "bottom";
+                    chart.data.datasets.forEach((ds, di) => {
+                        const meta = chart.getDatasetMeta(di);
+                        if (meta.hidden) return;
+                        const color = seriesColor[ds.label] || "#334155";
+                        meta.data.forEach((el, i) => {
+                            const val = ds.data[i];
+                            if (!val) return;
+                            const isNhc = ds.yAxisID === "y1";
+                            const y = el.y - (isNhc ? 11 : 5);
+                            ctx.lineWidth = 3.5; ctx.strokeStyle = "#ffffff";
+                            ctx.strokeText(String(val), el.x, y);
+                            ctx.fillStyle = isNhc ? C.nhc : "#334155";
+                            ctx.fillText(String(val), el.x, y);
+                        });
+                    });
+                    ctx.restore();
+                }
+            };
+
+            const leftMax = Math.max(1, ...projectCounts, ...maintCounts, ...(hasClosed ? closedCounts : [0]));
+            const scales = {
+                x: { grid: { display: false }, border: { color: "#cbd5e1" }, ticks: { font: { size: 11.5, weight: "600" }, color: "#475569" } },
+                y: { position: "left", beginAtZero: true, suggestedMax: Math.ceil(leftMax * 1.18),
+                    border: { display: false }, grid: { color: "#e8edf3", borderDash: [4, 4] },
+                    ticks: { precision: 0, font: { size: 11 }, color: "#64748b", maxTicksLimit: 6 },
+                    title: { display: true, text: "Projects · Maintenance" + (hasClosed ? " · Closed" : ""), font: { size: 10.5, weight: "700" }, color: "#475569" } }
+            };
+            if (hasNhc) scales.y1 = {
+                position: "right", beginAtZero: true, suggestedMax: Math.ceil(Math.max(1, ...nhcCounts) * 1.18),
+                border: { display: false }, grid: { drawOnChartArea: false },
+                ticks: { precision: 0, font: { size: 11 }, color: C.nhc, maxTicksLimit: 6 },
+                title: { display: true, text: "NHC connections", font: { size: 10.5, weight: "700" }, color: C.nhc }
             };
 
             chartInstance = new Chart(canvas, {
-                type: isLine ? "line" : "bar",
-                data: {
-                    labels,
-                    datasets: [dsBase1, dsBase2, dsBase3, dsBase4]
-                },
+                type: "bar",
+                data: { labels: axisLabels, datasets },
                 options: {
                     responsive: true,
                     maintainAspectRatio: false,
                     animation: false,
-                    layout: { padding: { top: 4 } },
+                    layout: { padding: { top: 6, right: 4 } },
+                    interaction: { mode: "index", intersect: false },
                     plugins: {
-                        legend: { display: true, position: "top", align: "end",
-                            labels: { boxWidth: 12, boxHeight: 12, usePointStyle: true, pointStyle: "circle", padding: 34, font: { size: 11, weight: "600" },
+                        legend: { display: true, position: "top", align: "start",
+                            labels: { usePointStyle: true, pointStyle: "circle", boxWidth: 9, boxHeight: 9, padding: 22, font: { size: 11.5, weight: "600" }, color: "#334155",
+                                sort: (a, b) => a.datasetIndex - b.datasetIndex,
                                 generateLabels: chart => {
                                     const items = Chart.defaults.plugins.legend.labels.generateLabels(chart);
-                                    const vivid = ["#2484e4", "#0891b2", "#ec4899", "#047857"];
-                                    items.forEach((item, i) => {
-                                        if (vivid[i]) { item.fillStyle = vivid[i]; item.strokeStyle = vivid[i]; }
-                                    });
+                                    items.forEach(item => { const c = seriesColor[item.text]; if (c) { item.fillStyle = c; item.strokeStyle = c; } });
                                     return items;
                                 } } },
                         tooltip: {
-                            backgroundColor: "#0d1b2a",
-                            padding: 10,
-                            cornerRadius: 8,
-                            callbacks: { label: c => `${c.dataset.label}: ${c.parsed.y}` }
+                            backgroundColor: "#0d1b2a", padding: 12, cornerRadius: 10, titleFont: { size: 12.5, weight: "700" }, bodySpacing: 6, usePointStyle: true,
+                            callbacks: {
+                                title: items => labels[items[0].dataIndex],
+                                label: c => ` ${c.dataset.label.replace(" (right axis)", "")}: ${c.parsed.y}`,
+                                labelColor: c => ({ borderColor: seriesColor[c.dataset.label] || "#fff", backgroundColor: seriesColor[c.dataset.label] || "#fff", borderRadius: 6 })
+                            }
                         }
                     },
-                    scales: {
-                        x: { grid: { display: false }, ticks: { font: { size: 12, weight: "600" } } },
-                        // Logarithmic, not linear — minBarLength (Bar mode)
-                        // guaranteed a minimum pixel height per bar, but Line
-                        // mode has no equivalent, so switching chart type
-                        // brought back the exact same "everything but NHC is
-                        // invisible" problem a linear axis has whenever one
-                        // series is structurally ~30x the others. A log scale
-                        // fixes this for both chart types at once: equal
-                        // ratios take equal space, so small values stay
-                        // visually distinguishable from each other and from
-                        // zero, while 370 is still unmistakably far above 12.
-                        // min:1 (not beginAtZero, which is meaningless on a
-                        // log axis) gives every series room down to the
-                        // smallest real value; a literal 0 renders at that
-                        // floor rather than breaking the scale or the line.
-                        y: { type: "logarithmic", min: 1, suggestedMax: suggestedMax1, grid: { color: "#f0f4f8" }, position: "left",
-                            title: { display: true, text: "Projects / Maintenance / NHC Connections / Closed", font: { size: 10, weight: "600" }, color: "#475569" },
-                            ticks: { font: { size: 11 },
-                                callback: v => [1, 2, 5, 10, 20, 50, 100, 200, 500, 1000, 2000, 5000].includes(v) ? v : "" } }
-                    }
+                    scales
                 },
-                plugins: [chartDataLabelsPlugin]
+                plugins: [whiteBg, nowBand, valueLabels]
             });
         }
 
@@ -14595,16 +14844,22 @@ html.wdd-unlocked #wddPinLock{display:none}
         ];
 
         async function exportCSV(entireDb) {
-            const { columns, data } = getExportColumnsAndData(entireDb);
+            const { columns: baseColumns, data } = getExportColumnsAndData(entireDb);
             if (!data || !data.length) {
                 alert("No data to export. Please add some records first.");
                 return;
             }
             const isUtility = isUtilityActive();
+            // Projects submitted in parts: add a "Parts" column (e.g. "Part 1 - Completed; Part 2 - In Progress")
+            const columns = baseColumns.slice();
+            if (!isUtility && data.some(r => wddPartsText(r))) {
+                const at = columns.indexOf("Status");
+                columns.splice(at === -1 ? columns.length : at + 1, 0, "Parts");
+            }
 
             const resubSetX = wddResubProjectSet();
             const rows = data.map(r => columns.map(c => {
-                let val = c === "Resubmission" ? wddResubFlag(r, resubSetX) : r[c];
+                let val = c === "Resubmission" ? wddResubFlag(r, resubSetX) : (c === "Parts" ? wddPartsText(r) : r[c]);
                 if (DATE_FIELDS.includes(c)) {
                     val = val ? dmy(val) : '';
                 } else if (NUM_FIELDS.includes(c)) {
@@ -14949,14 +15204,17 @@ html.wdd-unlocked #wddPinLock{display:none}
 
             const sections = [
                 ["Ferrules Count", FITTING_FIELDS, 0, "nos"],
+                ["Blank Saddle Count", BS_FIELDS, 0, "nos"],
                 ["Main Pipe Length", MAIN_FIELDS, 2, "m"],
                 ["Service Pipe Length", PIPE_FIELDS, 2, "m"],
                 ["Meter Count", WSP_FIELDS.filter(f => f !== "Manifold"), 0, "nos"]
             ];
-            sections.forEach(sec => {
-                const [title, fields, dec, unit] = sec;
-                const items = fields.map(f => [f, Number(r[f] || 0)]);
+            const renderSec = (sec, src, pre, suf) => {
+                const [title0, fields, dec, unit] = sec;
+                const title = pre + title0 + suf;
+                const items = fields.map(f => [f, Number(src[f] || 0)]);
                 const shown = items.filter(it => it[1]);
+                if (!shown.length) return; // omit sections with no counts
                 const total = Math.round(items.reduce((t, it) => t + it[1], 0) * 100) / 100;
                 need(22 + 18 + 20); // band + at least one row + total
                 frect(X0, y, TW, 22, NAVY);
@@ -14979,7 +15237,11 @@ html.wdd-unlocked #wddPinLock{display:none}
                 text(fmt(total, dec), X0 + COLS[0] + COLS[1] - 8, y + 13.5, 10.5, true, "#0f172a", "right");
                 text(unit, X0 + COLS[0] + COLS[1] + COLS[2] / 2, y + 13.5, 9.5, true, "#0f172a", "center");
                 y += 20 + 10;
-            });
+            };
+            const pParts = Array.isArray(r.Parts) ? r.Parts : [];
+            const pMulti = pParts.length > 1;
+            sections.forEach(sec => renderSec(sec, r, "", pMulti ? " (All Parts)" : ""));
+            if (pMulti) pParts.forEach(pt => sections.forEach(sec => renderSec(sec, pt.values || {}, "Part " + pt.No + " - ", "")));
 
             // footer on every page
             pages.forEach((pg, i) => {
@@ -15219,11 +15481,14 @@ html.wdd-unlocked #wddPinLock{display:none}
                 row.getCell(2).alignment = { horizontal: "right", vertical: "middle", indent: 1 };
                 row.getCell(3).alignment = { horizontal: "center", vertical: "middle" };
             };
-            const section = (title, fields, numFmt, unit) => {
+            const section = (title, fields, numFmt, unit, src) => {
+                src = src || r;
+                // Omit the whole section (band + TOTAL) when nothing in it has a count.
+                if (!fields.some(f => Number(src[f] || 0))) return;
                 sectionBand(title);
                 let total = 0, n = 0;
                 fields.forEach(f => {
-                    const v = Number(r[f] || 0);
+                    const v = Number(src[f] || 0);
                     total += v;
                     // Skip zero/blank line items entirely - only fields with an actual count are listed.
                     if (v) fieldRow(f, v, numFmt, unit, n++ % 2 === 1);
@@ -15232,10 +15497,18 @@ html.wdd-unlocked #wddPinLock{display:none}
                 ws.addRow([]).height = 8;
             };
 
-            section("Ferrules Count", FITTING_FIELDS, "#,##0", "nos");
-            section("Main Pipe Length", MAIN_FIELDS, "#,##0.00", "m");
-            section("Service Pipe Length", PIPE_FIELDS, "#,##0.00", "m");
-            section("Meter Count", WSP_FIELDS.filter(f => f !== "Manifold"), "#,##0", "nos");
+            const SECS = [
+                ["Ferrules Count", FITTING_FIELDS, "#,##0", "nos"],
+                ["Blank Saddle Count", BS_FIELDS, "#,##0", "nos"],
+                ["Main Pipe Length", MAIN_FIELDS, "#,##0.00", "m"],
+                ["Service Pipe Length", PIPE_FIELDS, "#,##0.00", "m"],
+                ["Meter Count", WSP_FIELDS.filter(f => f !== "Manifold"), "#,##0", "nos"]
+            ];
+            const xParts = Array.isArray(r.Parts) ? r.Parts : [];
+            const multi = xParts.length > 1;
+            SECS.forEach(sc => section(sc[0] + (multi ? " (All Parts)" : ""), sc[1], sc[2], sc[3]));
+            // Projects submitted in parts: each part's own quantities follow the combined totals.
+            if (multi) xParts.forEach(pt => SECS.forEach(sc => section("Part " + pt.No + " - " + sc[0], sc[1], sc[2], sc[3], pt.values || {})));
 
             const buf = await wb.xlsx.writeBuffer();
             const blob = new Blob([buf], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" });
@@ -15371,7 +15644,7 @@ html.wdd-unlocked #wddPinLock{display:none}
                         String(r["Approved"] || "").trim().toUpperCase() === "YES") ? "Closed" : (r["Status"] || "");
                     return `<tr>
                         <td style="text-align:center">${i + 1}</td>
-                        <td style="text-align:center">${escHtml(cleanTrim(r["Prj Number"]))}${flag}</td>
+                        <td style="text-align:center">${escHtml(cleanTrim(r["Prj Number"]))}${flag}${wddPrintPartsLine(wddPartsText(r))}</td>
                         <td style="text-align:center">${escHtml(cleanTrim(r["Received"]))}</td>
                         <td style="text-align:left">${escHtml(cleanTrim(r["Area"]))}</td>
                         <td style="text-align:center">${escHtml(cleanTrim(r["Contractor"]))}</td>
@@ -17809,12 +18082,28 @@ html.wdd-unlocked #wddPinLock{display:none}
             return d;
         }
 
+        // Part badges for a QC row: read from the matching Project Records entry (same Prj Number).
+        function qcPartBadgesHtml(prjNumber) {
+            try {
+                const key = String(prjNumber || "").replace(/\s+/g, "").toLowerCase();
+                const rec = (typeof records !== "undefined" ? records : []).find(x => String(x["Prj Number"] || "").replace(/\s+/g, "").toLowerCase() === key);
+                const list = rec && Array.isArray(rec.Parts) ? rec.Parts.filter(p => p && p.No !== undefined && p.No !== null && p.No !== "") : [];
+                if (!list.length) return "";
+                return `<div class="prj-part-wrap">` + list.map(p => {
+                    const st = p.Status || "";
+                    const cls = !st ? "" : (["Completed", "Submitted", "Closed"].includes(st) ? " done" : (st === "On Hold" || st === "Cancelled" ? " hold" : " prog"));
+                    const tip = "Part " + p.No + (st ? " - " + st : "") + (p.LastSurvey ? " (Last Survey " + dmy(p.LastSurvey) + ")" : "");
+                    return `<span class="prj-part-badge${cls}" title="${escHtml(tip)}">Part ${escHtml(p.No)}${st ? " · " + escHtml(st) : ""}</span>`;
+                }).join("") + `</div>`;
+            } catch (e) { return ""; }
+        }
+
         function qcRowHtml(r, i) {
             return `
                 <tr>
                   <td><input type="checkbox" class="qc-chk" value="${r.id}" onchange="qcOnCheck()"></td>
                   <td>${i+1}</td>
-                  <td style="text-align:left;font-weight:600">${escHtml(r.projectNumber||"")}</td>
+                  <td style="text-align:left;font-weight:600">${escHtml(r.projectNumber||"")}${qcPartBadgesHtml(r.projectNumber)}</td>
                   <td style="text-align:left;">${escHtml(r.area||"")}</td>
                   <td style="text-align:left;">${escHtml(r.contractor||"")}</td>
                   <td>${dmy(r.lastSurvey)}</td>
@@ -17933,7 +18222,7 @@ html.wdd-unlocked #wddPinLock{display:none}
             const bodyRows = rows.map((r, i) => `
                 <tr>
                   <td>${i+1}</td>
-                  <td class="pc-wrap" style="text-align:left;font-weight:600">${escHtml(r.projectNumber||"")}</td>
+                  <td class="pc-wrap" style="text-align:left;font-weight:600">${escHtml(r.projectNumber||"")}${wddPrintPartsLine(wddPartsTextForPrj(r.projectNumber))}</td>
                   <td class="pc-wrap" style="text-align:left;">${escHtml(r.area||"")}</td>
                   <td class="pc-wrap" style="text-align:left;">${escHtml(r.contractor||"")}</td>
                   <td>${dmy(r.lastSurvey)}</td>
@@ -19584,12 +19873,13 @@ html.wdd-unlocked #wddPinLock{display:none}
         // NHC MONTHLY TREND CHART (Dashboard)
         // =====================================================================
         let nhcMonthlyTrendChartInstance = null;
-        let nhcTrendChartType = "bar";
+        let nhcTrendChartType = wddLoadChoice("wdd_nhc_trend_chart_type", ["bar", "line"], "bar");
         let nhcTrendLastSrc = [];
         let nhcTrendLastYear = "";
 
         function setNhcTrendChartType(type) {
             nhcTrendChartType = type === "bar" ? "bar" : "line";
+            wddSaveChoice("wdd_nhc_trend_chart_type", nhcTrendChartType);
             nhcRenderMonthlyTrendChart(nhcTrendLastSrc, nhcTrendLastYear);
         }
 
@@ -19645,56 +19935,119 @@ html.wdd-unlocked #wddPinLock{display:none}
                     if (counts[i] === 0) counts[i] = null;
                 }
             }
-            const grad = ctx2d.createLinearGradient(0, 0, 0, 220);
-            grad.addColorStop(0, "#2484e4");
-            grad.addColorStop(1, "#1a6bc4");
+            // Same design as the Monthly Projects Count chart on Statistics: gradient bars (or a smooth line with a
+            // soft fill), a value on every month, a soft "THIS MONTH" band, dashed grid, white background, plus a
+            // dashed Average line (the figure in the Avg badge).
             const isBar = chartType === "bar";
             const trendLabel = selectedYear ? `House Connections (${selectedYear})` : "House Connections (All Years)";
-            const dataset = isBar ? {
-                label: trendLabel,
-                data: counts,
-                backgroundColor: grad,
-                hoverBackgroundColor: "#124e8f",
-                borderRadius: 10,
-                borderSkipped: false,
-                barPercentage: 0.85,
-                categoryPercentage: 0.7
+            const shown = counts.filter(c => c !== null);
+            const avg = shown.length ? shown.reduce((t, c) => t + c, 0) / shown.length : 0;
+            const NHC = "#db2777", NHC_LIGHT = "#f472b6";
+            const vGrad = (c1, c2) => cx => {
+                const area = cx.chart.chartArea;
+                if (!area) return c2;
+                const g = cx.chart.ctx.createLinearGradient(0, area.top, 0, area.bottom);
+                g.addColorStop(0, c1); g.addColorStop(1, c2);
+                return g;
+            };
+            const main = isBar ? {
+                type: "bar", label: trendLabel, data: counts, order: 1,
+                backgroundColor: vGrad(NHC_LIGHT, NHC), hoverBackgroundColor: "#9d174d",
+                borderRadius: { topLeft: 8, topRight: 8 }, borderSkipped: "bottom",
+                barPercentage: 0.9, categoryPercentage: 0.72, maxBarThickness: 38
             } : {
-                label: trendLabel,
-                data: counts,
-                borderColor: "#1a6bc4",
-                backgroundColor: "rgba(36,132,228,0.15)",
-                pointBackgroundColor: "#1a6bc4",
-                pointRadius: 4,
-                pointHoverRadius: 6,
-                borderWidth: 2.5,
-                tension: 0.35,
-                fill: true,
-                spanGaps: false
+                type: "line", label: trendLabel, order: 1,
+                // months before the first connection of the year are "nothing yet", not a drop to zero: no dots there
+                data: counts.map((c, i) => (c === 0 && i < counts.findIndex(v => v > 0)) ? null : c),
+                borderColor: NHC, backgroundColor: vGrad(NHC_LIGHT + "66", NHC_LIGHT + "00"), fill: true,
+                pointBackgroundColor: "#fff", pointBorderColor: NHC, pointBorderWidth: 2.5, pointRadius: 4.5, pointHoverRadius: 7,
+                borderWidth: 3, cubicInterpolationMode: "monotone", spanGaps: false
+            };
+            const datasets = [main];
+            if (shown.length > 1 && avg > 0) datasets.push({
+                type: "line", label: `Average (${Math.round(avg)}/mo)`, noLabels: true, order: 0,
+                data: counts.map(c => c === null ? null : Math.round(avg * 10) / 10),
+                borderColor: "#64748b", borderDash: [6, 5], borderWidth: 1.8, pointRadius: 0, pointHoverRadius: 0, fill: false, tension: 0, spanGaps: false
+            });
+            const nowIdx = selectedYear && selectedYear === curYear ? curMonthIdx : -1; // only meaningful when one year is shown
+            const nowBand = {
+                id: "nhcNowBand",
+                beforeDatasetsDraw(chart) {
+                    if (nowIdx < 0) return;
+                    const { ctx, chartArea, scales } = chart, x = scales.x;
+                    const step = Math.abs(x.getPixelForValue(1) - x.getPixelForValue(0));
+                    const cx = x.getPixelForValue(nowIdx);
+                    ctx.save();
+                    ctx.fillStyle = "rgba(219,39,119,0.07)";
+                    ctx.fillRect(cx - step / 2, chartArea.top, step, chartArea.bottom - chartArea.top);
+                    ctx.fillStyle = NHC;
+                    ctx.font = "700 9px Segoe UI";
+                    ctx.textAlign = "center";
+                    ctx.fillText("THIS MONTH", cx, chartArea.top + 11);
+                    ctx.restore();
+                }
+            };
+            const whiteBg = {
+                id: "nhcWhiteBg",
+                beforeDraw(chart) { const { ctx, width, height } = chart; ctx.save(); ctx.globalCompositeOperation = "destination-over"; ctx.fillStyle = "#ffffff"; ctx.fillRect(0, 0, width, height); ctx.restore(); }
+            };
+            const valueLabels = {
+                id: "nhcValueLabels",
+                afterDatasetsDraw(chart) {
+                    const { ctx } = chart;
+                    ctx.save();
+                    ctx.font = "700 11px Segoe UI";
+                    ctx.textAlign = "center";
+                    ctx.textBaseline = "bottom";
+                    chart.data.datasets.forEach((ds, di) => {
+                        const meta = chart.getDatasetMeta(di);
+                        if (meta.hidden || ds.noLabels) return;
+                        meta.data.forEach((el, i) => {
+                            const val = ds.data[i];
+                            if (!val) return;
+                            const y = el.y - (isBar ? 5 : 11);
+                            ctx.lineWidth = 3.5; ctx.strokeStyle = "#ffffff";
+                            ctx.strokeText(String(val), el.x, y);
+                            ctx.fillStyle = isBar ? "#334155" : NHC;
+                            ctx.fillText(String(val), el.x, y);
+                        });
+                    });
+                    ctx.restore();
+                }
             };
             const config = {
-                type: chartType,
-                data: { labels: MONTH_NAMES.map(m => m.slice(0, 3)), datasets: [dataset] },
-                plugins: [nhcChartDataLabelsPlugin],
+                type: "bar",
+                data: { labels: MONTH_NAMES.map(m => m.slice(0, 3)), datasets },
+                plugins: [whiteBg, nowBand, valueLabels],
                 options: {
                     responsive: true,
                     maintainAspectRatio: false,
                     animation: false,
-                    layout: { padding: { top: 24 } },
+                    layout: { padding: { top: 6, right: 4 } },
+                    interaction: { mode: "index", intersect: false },
                     plugins: {
-                        legend: { display: true, position: "top", align: "end",
-                            labels: { boxWidth: 12, boxHeight: 12, usePointStyle: true, pointStyle: "circle", font: { size: 11, weight: "600" }, color: "#334155" } },
+                        legend: { display: true, position: "top", align: "start",
+                            labels: { usePointStyle: true, pointStyle: "circle", boxWidth: 9, boxHeight: 9, padding: 22, font: { size: 11.5, weight: "600" }, color: "#334155",
+                                sort: (a, b) => a.datasetIndex - b.datasetIndex,
+                                generateLabels: chart => {
+                                    const items = Chart.defaults.plugins.legend.labels.generateLabels(chart);
+                                    items.forEach(item => { const c = item.datasetIndex === 0 ? NHC : "#64748b"; item.fillStyle = c; item.strokeStyle = c; });
+                                    return items;
+                                } } },
                         tooltip: {
-                            backgroundColor: "#0d1b2a",
-                            padding: 10,
-                            cornerRadius: 8,
-                            callbacks: { label: c => `${c.dataset.label}: ${c.parsed.y}` }
+                            backgroundColor: "#0d1b2a", padding: 12, cornerRadius: 10, titleFont: { size: 12.5, weight: "700" }, bodySpacing: 6, usePointStyle: true,
+                            callbacks: {
+                                title: items => MONTH_NAMES[items[0].dataIndex] + (selectedYear ? " " + selectedYear : ""),
+                                label: c => c.dataset.noLabels ? ` ${c.dataset.label}` : ` ${c.parsed.y} connections`,
+                                labelColor: c => ({ borderColor: c.dataset.noLabels ? "#64748b" : NHC, backgroundColor: c.dataset.noLabels ? "#64748b" : NHC, borderRadius: 6 })
+                            }
                         }
                     },
                     scales: {
-                        x: { grid: { display: false }, ticks: { font: { size: 11 }, color: "#334155" } },
-                        y: { beginAtZero: true, grid: { color: "#f0f4f8" }, ticks: { font: { size: 11 }, color: "#334155",
-                                stepSize: 1, callback: v => Number.isInteger(v) ? v : "" } }
+                        x: { grid: { display: false }, border: { color: "#cbd5e1" }, ticks: { font: { size: 11.5, weight: "600" }, color: "#475569" } },
+                        y: { beginAtZero: true, grace: "12%", border: { display: false }, grid: { color: "#e8edf3", borderDash: [4, 4] },
+                            ticks: { precision: 0, maxTicksLimit: 6, font: { size: 11 }, color: "#64748b" },
+                            title: { display: true, text: "Connections", font: { size: 10.5, weight: "700" }, color: "#475569" } }
                     }
                 }
             };
@@ -22667,7 +23020,7 @@ html.wdd-unlocked #wddPinLock{display:none}
                 tr.innerHTML = `<td>${dmy(r.dueDate)}${r.dueTime ? '<br><span style="font-size:11px;color:var(--muted);">' + reminderFormatTime(r.dueTime) + '</span>' : ''}</td>` +
                     `<td class="col-remarks" style="text-align:left;">${escHtml(r.title)}</td>` +
                     `<td>${RECURRENCE_LABEL[r.recurrence] || "One-off"}</td>` +
-                    `<td>${r.linkedProject ? `<a href="#" onclick="showRecordDetailsModal('survey','${escHtml(r.linkedProject)}');return false;">${escHtml(r.linkedProject)}</a>${reminderRegistryStateHtml(r)}` : ""}</td>` +
+                    `<td>${r.linkedProject ? `<a href="#" onclick="showRecordDetailsModal('survey','${escHtml(r.linkedProject)}');return false;">${escHtml(r.linkedProject)}</a>${qcPartBadgesHtml(r.linkedProject)}${reminderRegistryStateHtml(r)}` : ""}</td>` +
                     `<td>${reminderClientFormCellHtml(r)}</td>` +
                     `<td class="col-remarks" style="text-align:left;">${escHtml(r.note || "")}</td>` +
                     `<td>${reminderShowArchived ? '<span class="badge badge-none">✅ Done' + (r.archivedAt ? ' — ' + escHtml(r.archivedAt) : '') + '</span>' : STATUS_BADGE[status]}</td>` +
@@ -24537,7 +24890,7 @@ html.wdd-unlocked #wddPinLock{display:none}
             tbody.innerHTML = filtered.map((r, i) =>
                 `<tr>` +
                 `<td ${C}>${i + 1}</td>` +
-                `<td ${L}>${escHtml(r.projectNumber || "")}</td>` +
+                `<td ${L}>${escHtml(r.projectNumber || "")}${qcPartBadgesHtml(r.projectNumber)}</td>` +
                 `<td ${L}>${escHtml(r.area || "")}</td>` +
                 `<td ${L}>${escHtml(r.contractor || "")}</td>` +
                 `<td ${C}>${escHtml(r.team || "")}</td>` +
@@ -24918,7 +25271,7 @@ html.wdd-unlocked #wddPinLock{display:none}
             return keys.map(k => {
                 const asc = map.get(k).slice().sort((a, b) =>
                     String(a.reqDate || "").localeCompare(String(b.reqDate || "")) ||
-                    String(a.lastUpdated || "").localeCompare(String(b.lastUpdated || "")));
+                    (wddStampKey(a.lastUpdated) - wddStampKey(b.lastUpdated)) || 0);
                 // S.No stays chronological (1 = first request of the month, as in the Excel sheet)
                 // whichever way the list is sorted, so a request keeps the same number.
                 const no = new Map(asc.map((r, i) => [r.id, i + 1]));
@@ -26370,9 +26723,9 @@ html.wdd-unlocked #wddPinLock{display:none}
             buildUtilityHeader();
             initMultiSelects();
             loadData();
-            // Default WDD Project Registry view: show active work and on-hold
+            // Default WDD Project Registry view: active work, on-hold and Completed
             // projects, while allowing users to clear/change the status filter.
-            setMultiValues("filterStatus", ["Not Started", "In Progress", "On Hold"]);
+            setMultiValues("filterStatus", RECORDS_DEFAULT_STATUSES);
             recordsSetDefaultYearFilter();
             breakdownSetDefaultFilter();
             updateUtilityYearOptions(String(new Date().getFullYear()));
@@ -28537,7 +28890,7 @@ html.wdd-unlocked #wddPinLock{display:none}
         }
 
         function dhCheckUtilityZeros(list) {
-            const allUtilFields = [...MAIN_FIELDS, ...PIPE_FIELDS, ...FITTING_FIELDS, ...WSP_FIELDS];
+            const allUtilFields = [...MAIN_FIELDS, ...PIPE_FIELDS, ...FITTING_FIELDS, ...BS_FIELDS, ...WSP_FIELDS];
             const allZero = list.filter(r => {
                 if (!wddSurveyDone(r["Status"]) || dhIsClosedProject(r)) return false;
                 if (!dhQcCompleted(r)) return false; // only projects whose QC is Completed are checked
@@ -28559,7 +28912,7 @@ html.wdd-unlocked #wddPinLock{display:none}
         // Either way the survey quantities are effectively missing — this
         // just means neither shape of "missing" slips through unflagged.
         function dhCheckUtilityBlank(list) {
-            const allUtilFields = [...MAIN_FIELDS, ...PIPE_FIELDS, ...FITTING_FIELDS, ...WSP_FIELDS];
+            const allUtilFields = [...MAIN_FIELDS, ...PIPE_FIELDS, ...FITTING_FIELDS, ...BS_FIELDS, ...WSP_FIELDS];
             const allBlank = list.filter(r => {
                 if (!wddSurveyDone(r["Status"]) || dhIsClosedProject(r)) return false;
                 if (!dhQcCompleted(r)) return false; // only projects whose QC is Completed are checked
@@ -31350,6 +31703,9 @@ html.wdd-unlocked #wddPinLock{display:none}
     'f 12':'F12','f12':'F12','fitting 12':'F12',
     'f 25':'F25','f25':'F25','fitting 25':'F25',
     'f 50':'F50','f50':'F50','fitting 50':'F50',
+    'bs 12':'BS12','bs12':'BS12',
+    'bs 25':'BS25','bs25':'BS25',
+    'bs 50':'BS50','bs50':'BS50',
     'wm 12':'WM12','wm12':'WM12',
     'wm 25':'WM25','wm25':'WM25',
     'gm 12':'GM12','gm12':'GM12',
@@ -31368,6 +31724,7 @@ html.wdd-unlocked #wddPinLock{display:none}
     'main pipe': ['M150','M160','M200','M300','M400','M500','M600'],
     'service pipe': ['SP12','SP25','SP50'],
     'fitting': ['SF12','SF25','F12','F25','F50'],
+    'bs': ['BS12','BS25','BS50'],
     'meter': ['WM12','WM25','GM12','GM25','GM50','Manifold']
   };
 
@@ -31375,6 +31732,7 @@ html.wdd-unlocked #wddPinLock{display:none}
     if(/main\s*pipe|main\s*line|\bmains\b/.test(qNorm)) return 'main pipe';
     if(/service\s*pipe/.test(qNorm)) return 'service pipe';
     if(/fitting/.test(qNorm)) return 'fitting';
+    if(/\bbs\b|blank\s*saddle/.test(qNorm)) return 'bs';
     if(/\bmeter/.test(qNorm)) return 'meter';
     return null;
   }
@@ -32035,6 +32393,12 @@ html.wdd-unlocked #wddPinLock{display:none}
     return rec['Status']||'';
   }
 
+  // " (Part 1 - Completed; Part 2 - In Progress)" for project lists, or "" when the project has no parts.
+  function chatPartsSuffix(rec){
+    const t = (typeof wddPartsText === 'function') ? wddPartsText(rec) : '';
+    return t ? ' ('+t+')' : '';
+  }
+
   function formatSurveyRecordForChat(rec){
     const FIELD_ORDER = ["Prj Number","Received","Area","Contractor","Team","Last Survey",
       "Category","Status","GIS Data","Submission Date","Remarks"];
@@ -32045,7 +32409,7 @@ html.wdd-unlocked #wddPinLock{display:none}
     // Fittings / Meters), with an MP/SP Total Length line under its group —
     // the same sum used everywhere else in the app, so chat always agrees
     // with the export and the entry form.
-    const INV_GROUP_LABELS = { 'main pipe':'Main Pipe', 'service pipe':'Service Pipe', 'fitting':'Fittings', 'meter':'Meters' };
+    const INV_GROUP_LABELS = { 'main pipe':'Main Pipe', 'service pipe':'Service Pipe', 'fitting':'Fittings', 'bs':'Blank Saddle', 'meter':'Meters' };
     const invGroupLines = Object.keys(CATEGORY_FIELD_GROUPS).map(function(groupKey){
       const fields = CATEGORY_FIELD_GROUPS[groupKey];
       const nonzero = fields.filter(function(k){ return (parseFloat(rec[k])||0)!==0; });
@@ -32059,6 +32423,27 @@ html.wdd-unlocked #wddPinLock{display:none}
     }).filter(Boolean);
     let out = lines.join('\n');
     if(invGroupLines.length) out += '\n\nInventory Details\n\n'+invGroupLines.join('\n\n');
+    // Projects submitted in parts (same Project Number): each part's status, last survey date and quantities.
+    const chatParts = Array.isArray(rec.Parts) ? rec.Parts.filter(function(p){ return p && p.No!==undefined && p.No!==null && p.No!==''; }) : [];
+    if(chatParts.length){
+      const partBlocks = chatParts.map(function(pt){
+        const v = pt.values || {};
+        let head = 'Part '+pt.No+(pt.Status ? ' \u2013 '+pt.Status : '')+(pt.LastSurvey ? ' (Last Survey: '+chatDate(pt.LastSurvey)+')' : '');
+        const grp = Object.keys(CATEGORY_FIELD_GROUPS).map(function(groupKey){
+          const fields = CATEGORY_FIELD_GROUPS[groupKey];
+          const nz = fields.filter(function(k){ return (parseFloat(v[k])||0)!==0; });
+          if(!nz.length) return '';
+          let line = INV_GROUP_LABELS[groupKey]+': '+nz.map(function(k){ return k+' '+v[k]; }).join(', ');
+          if(groupKey==='main pipe' || groupKey==='service pipe'){
+            const tot = fields.reduce(function(t,k){ return t+(parseFloat(v[k])||0); },0);
+            line += ' (Total '+(Math.round(tot*100)/100)+')';
+          }
+          return line;
+        }).filter(Boolean);
+        return head+(grp.length ? '\n'+grp.join('\n') : '\nNo quantities entered yet');
+      });
+      out += '\n\nParts ('+chatParts.length+')\n\n'+partBlocks.join('\n\n');
+    }
     // QC Projects is a separate module, keyed to the same Prj Number, and
     // isn't part of `rec` at all — look it up and append it as its own
     // section so a project's QC status doesn't require a second question.
@@ -32483,7 +32868,7 @@ html.wdd-unlocked #wddPinLock{display:none}
       const pend = r.out.filter(function(rec){ return done.indexOf(String(rec[sf]||'').trim().toLowerCase())<0; });
       if(!pend.length) return "No pending "+moduleLabel(mod)+fmtFilters(r.filtersApplied)+".";
       const idF = idFieldFor(mod), lblF = labelFieldFor(mod);
-      const lines = pend.slice(0,20).map(function(rec){ return '• '+(rec[idF]||'—')+(rec[lblF]?(' — '+rec[lblF]):'')+' ['+(rec[sf]||'no status')+']'; });
+      const lines = pend.slice(0,20).map(function(rec){ return '• '+(rec[idF]||'—')+(rec[lblF]?(' — '+rec[lblF]):'')+' ['+(rec[sf]||'no status')+']'+(mod==='survey' ? chatPartsSuffix(rec) : ''); });
       let msg = pend.length+" pending "+moduleLabel(mod)+fmtFilters(r.filtersApplied)+" (not "+(mod==='qc'?'Completed':'Completed/Closed')+"):\n"+lines.join('\n');
       if(pend.length>20) msg += "\n…and "+(pend.length-20)+" more.";
       return msg;
@@ -32744,7 +33129,7 @@ html.wdd-unlocked #wddPinLock{display:none}
         // capped lower since each entry is much longer.
         if(wantsFullDetail){
           const cap = 8;
-          const blocks = r.out.slice(0,cap).map(function(rec, i){ return (i+1)+') '+formatRecord(rec); });
+          const blocks = r.out.slice(0,cap).map(function(rec, i){ return (i+1)+') '+formatRecord(rec)+(mod==='survey' && chatPartsSuffix(rec) ? '\nParts: '+wddPartsText(rec) : ''); });
           let msg = "Found "+r.out.length+" "+moduleLabel(mod)+fmtFilters(r.filtersApplied)+":\n\n"+blocks.join('\n\n');
           if(r.out.length>cap) msg += "\n\n…and "+(r.out.length-cap)+" more — narrow the search (e.g. by area or contractor) to see them.";
           return msg;
@@ -32754,7 +33139,7 @@ html.wdd-unlocked #wddPinLock{display:none}
         const lines = r.out.slice(0,20).map(function(rec){
           const idVal = rec[idField] || '—';
           const labelVal = rec[labelField] ? (' — '+rec[labelField]) : '';
-          return '• '+idVal+labelVal;
+          return '• '+idVal+labelVal+(mod==='survey' ? chatPartsSuffix(rec) : '');
         });
         let msg = "Found "+r.out.length+" "+moduleLabel(mod)+fmtFilters(r.filtersApplied)+":\n"+lines.join('\n');
         if(r.out.length>20) msg += "\n…and "+(r.out.length-20)+" more.";
@@ -33387,7 +33772,7 @@ html.wdd-unlocked #wddPinLock{display:none}
   .wdd-export-dialog h2{margin:0 0 5px;font:800 20px/1.2 Inter,Arial,sans-serif;color:#0f2740}
   .wdd-export-dialog .meta{font-size:12px;color:#64748b;margin-bottom:14px}
   .wdd-export-table{width:100%;border-collapse:collapse;font-size:11px}
-  .wdd-export-table th,.wdd-export-table td{border:1px solid #dbe3ec;padding:6px 8px;text-align:left;vertical-align:top;max-width:260px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .wdd-export-table th,.wdd-export-table td{border:1px solid #dbe3ec;padding:6px 8px;text-align:left;vertical-align:middle;max-width:260px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .wdd-export-table th{background:#eef4f9;color:#163b5c;font-weight:800}
   .wdd-export-actions{display:flex;justify-content:flex-end;gap:9px;margin-top:16px}
   .wdd-export-actions button{border:0;border-radius:8px;padding:9px 14px;cursor:pointer;font-weight:700}
@@ -33670,7 +34055,7 @@ html.wdd-unlocked #wddPinLock{display:none}
   // ---------- Inventory exception handling: Closed/Completed + Details Not Available ----------
   function wddInventoryException(r){
     const vals=[r&&r.Remarks,r&&r['Inventory Details'],r&&r['Inventory Status'],r&&r['Details']];
-    const fields=['M150','M160','M200','M300','M400','M500','M600','SP12','SP25','SP50','SF12','SF25','F12','F25','F50','WM12','WM25','GM12','GM25','GM50','Manifold'];
+    const fields=['M150','M160','M200','M300','M400','M500','M600','SP12','SP25','SP50','SF12','SF25','F12','F25','F50','BS12','BS25','BS50','WM12','WM25','GM12','GM25','GM50','Manifold'];
     fields.forEach(f=>vals.push(r&&r[f]));
     return vals.some(v=>String(v==null?'':v).trim().toLowerCase()==='details not available' || String(v==null?'':v).toLowerCase().includes('details not available'));
   }

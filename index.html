@@ -7260,7 +7260,7 @@ html.wdd-unlocked #wddPinLock{display:none}
                         <div class="form-grid">
                             <div class="field"><label>Request Date *</label><input type="date" id="ewaqc_reqDate"></div>
                             <div class="field"><label>Requested Person (EWA) *</label><input type="text" id="ewaqc_person" autocomplete="off" placeholder="e.g. Saja" oninput="showFieldAC('ewaqc_person','ac_ewaqc_person','Requested Person')" onblur="hideAC('ac_ewaqc_person');titleCase(this)"><div class="ac-list" id="ac_ewaqc_person" style="display:none"></div></div>
-                            <div class="field"><label>Requested Details *</label><input type="text" id="ewaqc_details" autocomplete="off" placeholder="e.g. Meter Details / Stake out"></div>
+                            <div class="field"><label>Requested Details *</label><input type="text" id="ewaqc_details" autocomplete="off" placeholder="e.g. Meter Details / Stake out" oninput="showFieldAC('ewaqc_details','ac_ewaqc_details','EWA QC Details')" onblur="hideAC('ac_ewaqc_details')"><div class="ac-list" id="ac_ewaqc_details" style="display:none"></div></div>
                             <div class="field"><label>No. of Points Surveyed</label><input type="number" id="ewaqc_points" min="0" step="1" placeholder="e.g. 4"></div>
                             <div class="field"><label>Survey Date</label><input type="date" id="ewaqc_surveyDate" onchange="ewaqcOnSurveyDate()"></div>
                             <div class="field" style="position:relative;"><label>MC Engineer <span style="font-weight:400;color:var(--muted);">(one or more)</span></label>
@@ -7330,7 +7330,7 @@ html.wdd-unlocked #wddPinLock{display:none}
                         <div style="display:flex; flex-wrap:wrap; gap:8px; margin-top:10px; align-items:center;">
                             <button class="btn btn-ghost btn-sm" onclick="ewaqcResetFilters()">🔄 Reset Filters</button>
                             <button class="btn btn-ghost btn-sm" onclick="wddNameStdOpen('ewaqc')" title="Merge different spellings of the same Requested Person / MC Engineer">🧹 Standardize Names</button>
-                            <button class="btn btn-ghost btn-sm" id="ewaqcOrderBtn" onclick="ewaqcToggleOrder()" title="Switch between newest-first and oldest-first (months and the requests inside each month)">↕ Newest first</button>
+                            <button class="btn btn-ghost btn-sm" id="ewaqcOrderBtn" onclick="ewaqcToggleOrder()" title="Switch the month order (newest month first or oldest month first). Inside each month the requests always count up from S.No 1.">↕ Newest month first</button>
                             <span style="flex:1;"></span>
                             <button class="btn btn-ghost btn-sm" onclick="ewaqcExportExcel()" title="Exports only the filtered requests, oldest to newest">⬇️ Export Excel (filtered)</button>
                             <button class="btn btn-ghost btn-sm" onclick="document.getElementById('ewaqc_import_csv').click()">⬆️ Import CSV</button>
@@ -8023,13 +8023,17 @@ html.wdd-unlocked #wddPinLock{display:none}
         // copy rather than going stale. WDD_BUILD_VERSION is a simple
         // human-readable label (bump it on meaningful rounds of changes);
         // WDD_BUILD_NUMBER/TIMESTAMP track the exact edit.
-        const WDD_BUILD_VERSION = "v3.77";
-        const WDD_BUILD_TIMESTAMP = "16/12/2026 12:00 local time (UTC+03:00)";
-        const WDD_BUILD_NUMBER = "20261216.1201";
+        const WDD_BUILD_VERSION = "v3.81";
+        const WDD_BUILD_TIMESTAMP = "20/12/2026 10:00 local time (UTC+03:00)";
+        const WDD_BUILD_NUMBER = "20261220.1001";
         // REQUIRED BUILD CHANGELOG: update this list and the build number /
         // timestamp every time the HTML build is changed. On first load of a
         // new build, the entry is persisted to the Activity Log's Updated Values.
         const WDD_BUILD_CHANGES = [
+            "Maintenance Survey - EWA QC: Requested Details now suggests as you type - start typing (e.g. Ex) and every Requested Details already used in earlier EWA QC requests that matches is listed (e.g. Existing Meters), with how many times it was used; click one to fill it in",
+            "Maintenance Survey - EWA QC Requests: S.No now counts up from the top (1, 2, 3 ...) with the oldest request of each month first; the order button now switches the month order only (Newest month first / Oldest month first)",
+            "Chat assistant redesign: Inventory Details now appear as a neat card with a colour-coded panel for Main Pipe, Service Pipe, Fittings, Blank Saddle and Meters (sizes on the left, values on the right, pipe lengths in m, highlighted total length), and project Parts appear as cards showing each part's status, last survey date and quantities",
+            "Chat assistant: pipe lengths in Inventory Details (and in each part) now show the unit, e.g. M150: 279 m and MP Total Length: 279 m; fittings, saddles and meters stay as plain counts",
             "Vertical centring: the last two places that kept text at the top of the cell now centre it too - the Build Updates table (Activity Log) and the table in the Excel export preview window",
             "Add / Edit Entry: a project can now have at most 4 parts (the Part list stops at Part 4, and the automatic next-part offer stops after Part 4)",
             "Chat assistant now understands project parts: asking about a project shows a Parts section (each part's status, last survey date and quantities), and project lists (pending projects, filtered lists, details) show the parts next to the project number",
@@ -11629,6 +11633,8 @@ html.wdd-unlocked #wddPinLock{display:none}
                 ...(typeof contactRecords !== "undefined" ? contactRecords.map(r => r.name) : [])
             ],
             "Block Name": () => (typeof collectBlockList === "function" ? collectBlockList().map(b => b.name) : []),
+            // Maintenance Survey - EWA QC: Requested Details already used in earlier requests (Existing Meters, Ground Levels ...)
+            "EWA QC Details": () => (typeof ewaqcRecords !== "undefined" ? ewaqcRecords.map(r => r.details) : []),
             "Employee Name": () => (typeof vacationRecords !== "undefined" ? vacationRecords.map(r => r.employeeName) : []),
             "Contact Group": () => (typeof contactRecords !== "undefined" ? contactRecords.map(r => r.group) : []),
             "Reminder Title": () => (typeof reminderRecords !== "undefined" ? reminderRecords.map(r => r.title) : [])
@@ -11699,7 +11705,8 @@ html.wdd-unlocked #wddPinLock{display:none}
             "House No": v => usageCountDetail(fieldUsageCount("House No", v)),
             "Meter No": v => usageCountDetail(fieldUsageCount("Meter No", v)),
             "Block Name": v => usageCountDetail(fieldUsageCount("Block Name", v)),
-            "Reminder Title": v => usageCountDetail(fieldUsageCount("Reminder Title", v))
+            "Reminder Title": v => usageCountDetail(fieldUsageCount("Reminder Title", v)),
+            "EWA QC Details": v => usageCountDetail(fieldUsageCount("EWA QC Details", v))
         };
 
         // Dedup a list of free-typed values case-insensitively — the same
@@ -24938,7 +24945,7 @@ html.wdd-unlocked #wddPinLock{display:none}
         const EWAQC_MONTH_NAMES = ["January", "February", "March", "April", "May", "June", "July", "August",
             "September", "October", "November", "December"];
         let ewaqcRecords = [], editingEwaqcId = null;
-        let ewaqcMonthDesc = true; // newest first, months AND requests inside each month (the Excel sheet ran oldest first)
+        let ewaqcMonthDesc = true; // newest month first; inside each month the requests always run oldest first, so S.No counts 1, 2, 3 from the top
 
         function ewaqcLoad() {
             const raw = wddGetItemHydrated(EWAQC_KEY);
@@ -25275,7 +25282,7 @@ html.wdd-unlocked #wddPinLock{display:none}
                 // S.No stays chronological (1 = first request of the month, as in the Excel sheet)
                 // whichever way the list is sorted, so a request keeps the same number.
                 const no = new Map(asc.map((r, i) => [r.id, i + 1]));
-                const rows = desc ? asc.slice().reverse() : asc;
+                const rows = asc;   // S.No counts up from the top (1, 2, 3 ...) in every month
                 const total = rows.reduce((s, r) => s + (Number(r.points) || 0), 0);
                 const label = k === "0000-00" ? "No date" : (EWAQC_MONTH_NAMES[parseInt(k.slice(5, 7), 10) - 1] + " -- " + k.slice(0, 4));
                 return { key: k, label, rows, total, no };
@@ -25316,7 +25323,7 @@ html.wdd-unlocked #wddPinLock{display:none}
             set("ewaqcStatDone", done); set("ewaqcStatPending", filtered.length - done);
             set("ewaqcRecordCount", filtered.length); set("ewaqcTotalCount", ewaqcRecords.length);
             const btn = document.getElementById("ewaqcOrderBtn");
-            if (btn) btn.textContent = ewaqcMonthDesc ? "↕ Newest first" : "↕ Oldest first";
+            if (btn) btn.textContent = ewaqcMonthDesc ? "↕ Newest month first" : "↕ Oldest month first";
             const tbody = document.getElementById("ewaqcTableBody");
             if (!tbody) return;
             if (!filtered.length) { tbody.innerHTML = '<tr><td colspan="13" class="empty-msg">No EWA QC requests found.</td></tr>'; return; }
@@ -31646,6 +31653,25 @@ html.wdd-unlocked #wddPinLock{display:none}
 .wdd-msg{max-width:88%;padding:9px 12px;border-radius:12px;font-size:12.5px;line-height:1.45;white-space:pre-wrap;word-wrap:break-word;}
 .wdd-msg.bot{background:#fff;border:1px solid #e2e8f0;color:#1e293b;align-self:flex-start;border-bottom-left-radius:3px;}
 .wdd-msg.user{background:#2563eb;color:#fff;align-self:flex-end;border-bottom-right-radius:3px;}
+.wdd-inv,.wdd-parts{white-space:normal;margin:8px 0 4px;border:1px solid #e2e8f0;border-radius:10px;background:#fff;overflow:hidden;}
+.wdd-inv-title{padding:7px 11px;background:#163f7c;color:#fff;font-weight:800;font-size:11.5px;letter-spacing:.3px;}
+.wdd-parts-title{padding:7px 11px;background:#6d28d9;color:#fff;font-weight:800;font-size:11.5px;letter-spacing:.3px;}
+.wdd-inv-grp{padding:7px 11px 8px;border-top:1px solid #eef2f7;border-left:4px solid #2484e4;}
+.wdd-inv-grp:first-of-type{border-top:none;}
+.wdd-inv-gh{font-size:10px;font-weight:800;text-transform:uppercase;letter-spacing:.7px;margin-bottom:4px;display:flex;align-items:center;gap:5px;}
+.wdd-inv-row{display:flex;justify-content:space-between;align-items:center;gap:14px;padding:2px 0;font-size:12px;color:#334155;}
+.wdd-inv-row b{color:#0f172a;font-variant-numeric:tabular-nums;font-weight:700;}
+.wdd-inv-total{display:flex;justify-content:space-between;align-items:center;gap:14px;margin-top:5px;padding:4px 8px;border-radius:6px;font-size:12px;font-weight:800;font-variant-numeric:tabular-nums;}
+.wdd-part{padding:8px 11px;border-top:1px solid #eef2f7;}
+.wdd-part:first-of-type{border-top:none;}
+.wdd-part-h{display:flex;align-items:center;flex-wrap:wrap;gap:7px;margin-bottom:4px;}
+.wdd-part-no{font-weight:800;font-size:12px;color:#0f172a;}
+.wdd-part-st{font-size:10px;font-weight:800;padding:2px 8px;border-radius:999px;}
+.wdd-part-dt{margin-left:auto;font-size:10.5px;color:#64748b;}
+.wdd-part-row{display:flex;justify-content:space-between;gap:12px;padding:1.5px 0;font-size:11.5px;color:#334155;}
+.wdd-part-row span:first-child{font-weight:700;color:#475569;white-space:nowrap;}
+.wdd-part-row span:last-child{text-align:right;font-variant-numeric:tabular-nums;}
+.wdd-part-none{font-size:11.5px;color:#94a3b8;font-style:italic;}
 #wddChatSuggestions{display:flex;align-items:center;flex-wrap:wrap;gap:6px;padding:0 14px 10px;background:#f8fafc;flex-shrink:0;}
 .wdd-chip{background:#eef2ff;color:#3730a3;border:1px solid #e0e7ff;border-radius:999px;padding:5px 10px;font-size:11px;cursor:pointer;white-space:nowrap;}
 .wdd-chip:hover{background:#e0e7ff;}
@@ -32414,10 +32440,11 @@ html.wdd-unlocked #wddPinLock{display:none}
       const fields = CATEGORY_FIELD_GROUPS[groupKey];
       const nonzero = fields.filter(function(k){ return (parseFloat(rec[k])||0)!==0; });
       if(!nonzero.length) return '';
-      let block = INV_GROUP_LABELS[groupKey]+'\n'+nonzero.map(function(k){ return k+': '+rec[k]; }).join('\n');
+      const lenUnit = (groupKey==='main pipe' || groupKey==='service pipe') ? ' m' : '';   // pipe lengths are in metres; fittings, saddles and meters are counts
+      let block = INV_GROUP_LABELS[groupKey]+'\n'+nonzero.map(function(k){ return k+': '+rec[k]+lenUnit; }).join('\n');
       if(groupKey==='main pipe' || groupKey==='service pipe'){
         const total = fields.reduce(function(t,k){ return t+(parseFloat(rec[k])||0); },0);
-        block += '\n'+(groupKey==='main pipe'?'MP':'SP')+' Total Length: '+(Math.round(total*100)/100);
+        block += '\n'+(groupKey==='main pipe'?'MP':'SP')+' Total Length: '+(Math.round(total*100)/100)+' m';
       }
       return block;
     }).filter(Boolean);
@@ -32433,10 +32460,11 @@ html.wdd-unlocked #wddPinLock{display:none}
           const fields = CATEGORY_FIELD_GROUPS[groupKey];
           const nz = fields.filter(function(k){ return (parseFloat(v[k])||0)!==0; });
           if(!nz.length) return '';
-          let line = INV_GROUP_LABELS[groupKey]+': '+nz.map(function(k){ return k+' '+v[k]; }).join(', ');
+          const pu = (groupKey==='main pipe' || groupKey==='service pipe') ? ' m' : '';
+          let line = INV_GROUP_LABELS[groupKey]+': '+nz.map(function(k){ return k+' '+v[k]+pu; }).join(', ');
           if(groupKey==='main pipe' || groupKey==='service pipe'){
             const tot = fields.reduce(function(t,k){ return t+(parseFloat(v[k])||0); },0);
-            line += ' (Total '+(Math.round(tot*100)/100)+')';
+            line += ' (Total '+(Math.round(tot*100)/100)+' m)';
           }
           return line;
         }).filter(Boolean);
@@ -33172,19 +33200,20 @@ html.wdd-unlocked #wddPinLock{display:none}
     return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
   }
 
-  // Bold the leading "Label:" portion of any line shaped like "Label: value"
-  // (e.g. "Prj Number: WRW202405-0529", "• T09: 2") so field/category names
-  // stand out from their values in chat answers. Escapes everything first so
-  // record data (all user-entered) can never inject HTML.
+  // Chat answers are plain text from answerQuestion(). This turns that text into HTML:
+  //  - any line shaped like "Label: value" gets a bold label (Status gets its colour),
+  //  - the "Inventory Details" block becomes a card with one panel per group (pipe sizes with lengths in m, totals highlighted),
+  //  - the "Parts (n)" block becomes one card per part (status, last survey date, quantities).
+  // Everything is escaped first, so record data (all user-entered) can never inject HTML.
   function formatBotMessageHtml(text){
-    const escaped = escapeHtml(text);
-    // Same colors used for Status everywhere else (the Global Search record
-    // details popup, Project Records' own Status badges) — kept as a
-    // special case here since every other line just gets its label bolded.
     const STATUS_COLOR = { "Completed": "#2484e4", "Submitted": "#0f766e", "In Progress": "#475569", "Pending": "#475569",
       "Closed": "#6d28d9", "On Hold": "#9f1239", "Cancelled": "#9f1239", "Partial": "#92400e", "Not Started": "#64748b" };
-    const SECTION_HEADINGS = ["Inventory Details", "Project Details", "QC Details"];
-    const withBold = escaped.split('\n').map(function(line){
+    const SECTION_HEADINGS = ["Project Details", "QC Details"];
+    const GROUPS = { "Main Pipe": {c:"#2484e4", ico:"\u2501"}, "Service Pipe": {c:"#0f766e", ico:"\u2501"}, "Fittings": {c:"#b45309", ico:"\u25C6"},
+      "Blank Saddle": {c:"#6d28d9", ico:"\u25C6"}, "Meters": {c:"#be123c", ico:"\u25CF"} };
+
+    function fmtLine(raw){
+      const line = escapeHtml(raw);
       if(SECTION_HEADINGS.indexOf(line) !== -1) return '<strong>' + line + '</strong>';
       const m = line.match(/^(•\s*)?([^:\n]{1,40}):(\s.*)?$/);
       if(m){
@@ -33199,8 +33228,90 @@ html.wdd-unlocked #wddPinLock{display:none}
         return bullet + '<strong>' + label + ':</strong>' + rest;
       }
       return line;
-    }).join('<br>');
-    return withBold;
+    }
+    function splitKV(line){
+      const i = line.indexOf(':');
+      return i === -1 ? [line, ''] : [line.slice(0, i).trim(), line.slice(i + 1).trim()];
+    }
+    function groupHtml(label, rows){
+      const g = GROUPS[label];
+      let h = '<div class="wdd-inv-grp" style="border-left-color:'+g.c+';">' +
+              '<div class="wdd-inv-gh" style="color:'+g.c+';"><span>'+g.ico+'</span>'+escapeHtml(label)+'</div>';
+      rows.forEach(function(r){
+        const kv = splitKV(r);
+        if(/Total Length$/.test(kv[0])){
+          h += '<div class="wdd-inv-total" style="background:'+g.c+'14;color:'+g.c+';"><span>Total length</span><b>'+escapeHtml(kv[1])+'</b></div>';
+        } else {
+          h += '<div class="wdd-inv-row"><span>'+escapeHtml(kv[0])+'</span><b>'+escapeHtml(kv[1])+'</b></div>';
+        }
+      });
+      return h + '</div>';
+    }
+    function partHtml(no, status, date, rows){
+      const col = STATUS_COLOR[status] || '#475569';
+      let h = '<div class="wdd-part"><div class="wdd-part-h"><span class="wdd-part-no">Part '+escapeHtml(no)+'</span>' +
+              (status ? '<span class="wdd-part-st" style="color:'+col+';background:'+col+'1a;">'+escapeHtml(status)+'</span>' : '') +
+              (date ? '<span class="wdd-part-dt">Last survey '+escapeHtml(date)+'</span>' : '') + '</div>';
+      rows.forEach(function(r){
+        const kv = splitKV(r);
+        if(!kv[1]) h += '<div class="wdd-part-none">'+escapeHtml(r)+'</div>';
+        else h += '<div class="wdd-part-row"><span>'+escapeHtml(kv[0])+'</span><span>'+escapeHtml(kv[1])+'</span></div>';
+      });
+      return h + '</div>';
+    }
+
+    const lines = String(text).split('\n');
+    const pieces = [];   // {h: html, block: bool}
+    let i = 0;
+    while(i < lines.length){
+      const line = lines[i];
+      if(line === 'Inventory Details'){
+        let j = i + 1; const groups = [];
+        while(j < lines.length){
+          while(j < lines.length && lines[j] === '') j++;
+          if(j < lines.length && GROUPS[lines[j]]){
+            const label = lines[j]; const rows = []; j++;
+            while(j < lines.length && lines[j] !== '') rows.push(lines[j++]);
+            groups.push(groupHtml(label, rows));
+          } else break;
+        }
+        if(groups.length){
+          while(pieces.length && !pieces[pieces.length-1].block && pieces[pieces.length-1].h === '') pieces.pop();
+          pieces.push({h: '<div class="wdd-inv"><div class="wdd-inv-title">\uD83D\uDCE6 Inventory Details</div>' + groups.join('') + '</div>', block: true});
+          i = j; continue;
+        }
+      }
+      const pm = line.match(/^Parts \((\d+)\)$/);
+      if(pm){
+        let j = i + 1; const parts = [];
+        while(j < lines.length){
+          while(j < lines.length && lines[j] === '') j++;
+          const hm = j < lines.length ? lines[j].match(/^Part (\d+)(?: \u2013 ([^(]+?))?(?: \(Last Survey: ([^)]+)\))?$/) : null;
+          if(hm){
+            const rows = []; j++;
+            while(j < lines.length && lines[j] !== '') rows.push(lines[j++]);
+            parts.push(partHtml(hm[1], hm[2] || '', hm[3] || '', rows));
+          } else break;
+        }
+        if(parts.length){
+          while(pieces.length && !pieces[pieces.length-1].block && pieces[pieces.length-1].h === '') pieces.pop();
+          pieces.push({h: '<div class="wdd-parts"><div class="wdd-parts-title">\uD83E\uDDE9 Parts ('+pm[1]+')</div>' + parts.join('') + '</div>', block: true});
+          i = j; continue;
+        }
+      }
+      pieces.push({h: fmtLine(line), block: false});
+      i++;
+    }
+    let out = ''; let prevBlock = false;
+    pieces.forEach(function(pc){
+      if(pc.block){ out += pc.h; prevBlock = true; }
+      else {
+        if(out && !prevBlock) out += '<br>';
+        else if(prevBlock && pc.h === '') { return; }   // blank line right after a card: no extra gap
+        out += pc.h; prevBlock = false;
+      }
+    });
+    return out;
   }
 
   function addMessage(text, who){

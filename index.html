@@ -8043,13 +8043,14 @@ html.wdd-unlocked #wddPinLock{display:none}
         // copy rather than going stale. WDD_BUILD_VERSION is a simple
         // human-readable label (bump it on meaningful rounds of changes);
         // WDD_BUILD_NUMBER/TIMESTAMP track the exact edit.
-        const WDD_BUILD_VERSION = "v3.96";
-        const WDD_BUILD_TIMESTAMP = "26/12/2026 09:00 local time (UTC+03:00)";
-        const WDD_BUILD_NUMBER = "20261226.0900";
+        const WDD_BUILD_VERSION = "v3.97";
+        const WDD_BUILD_TIMESTAMP = "27/12/2026 09:00 local time (UTC+03:00)";
+        const WDD_BUILD_NUMBER = "20261227.0900";
         // REQUIRED BUILD CHANGELOG: update this list and the build number /
         // timestamp every time the HTML build is changed. On first load of a
         // new build, the entry is persisted to the Activity Log's Updated Values.
         const WDD_BUILD_CHANGES = [
+            "Management Report: the note under Total Projects Completed (and the other Completed counts) now says what is actually counted - projects whose survey is finished, i.e. Status = Completed or Submitted, with the Last Survey date inside the period. The numbers are unchanged; only the wording was wrong, which made the figure look different from the Project Records Completed filter",
             "Add / Edit Entry: default quantities - Main Pipes and Service Pipes boxes now start at 0.00 and every other quantity (Fittings, Blank Saddle, Water Service Point, Manifold) at 0. The same defaults are used for a new entry, when a box is left empty, when switching parts, and when an older project with blank boxes is opened for editing (before, those showed empty)",
             "Global Search - project details window, refinements: every quantity now has a thousands comma (2,157.27); the pipe total sits in its own box at the right end of the Main Pipe / Service Pipe row so it never drops under the chips; when only one part has quantities the parts are shown as one-line summaries instead of repeating all the chips (with two or more parts holding quantities each part still gets its own card)",
             "Global Search - project details window redesigned to be less crowded: Inventory Details and each part now show one row per group (Main Pipe, Service Pipe, Fittings, Blank Saddle, Meters) with every quantity as a small chip, the pipe rows end with a highlighted Total length in metres, and each part is its own card with the status and dates in the header",
@@ -27659,7 +27660,7 @@ html.wdd-unlocked #wddPinLock{display:none}
 
             const kpis = [
                 { label: "Total Projects Completed", value: completed, cls: "good",
-                    desc: "Project Registry projects with Status = Completed, among those whose Last Survey date falls in this period." },
+                    desc: "Project Registry projects whose survey is finished (Status = Completed or Submitted), among those whose Last Survey date falls in this period. Closed (approved) projects are counted under Total Projects Closed, not here." },
                 { label: "Total Projects Closed", value: closed, cls: "good",
                     desc: "Projects that became Approved (client sign-off) during this period, per the Activity Log — see note below." },
                 { label: "Total New Projects Received", value: received,
@@ -27844,7 +27845,7 @@ html.wdd-unlocked #wddPinLock{display:none}
                 { label: "New Projects Received", value: receivedResult.count,
                     desc: "New Project Registry entries created during this period, per the Activity Log — see note below." },
                 { label: "Completed", value: completed, cls: "good",
-                    desc: "Of the Total Projects above, those with Status = Completed." },
+                    desc: "Of the Total Projects above, those whose survey is finished (Status = Completed or Submitted)." },
                 { label: "Closed (Approved)", value: closed, cls: "good",
                     desc: "Projects that became Approved (client sign-off) during this period, per the Activity Log — see note below." },
                 { label: "In Progress", value: inProgress, cls: "warn",
@@ -28250,7 +28251,7 @@ html.wdd-unlocked #wddPinLock{display:none}
                 { label: "Total", value: total,
                     desc: "Project Registry projects whose Last Survey date falls within this period." },
                 { label: "Completed", value: completed, cls: "good",
-                    desc: "Of the Total above, those with Status = Completed." },
+                    desc: "Of the Total above, those whose survey is finished (Status = Completed or Submitted)." },
                 { label: "Closed", value: closed === null ? 'N/A' : closed, cls: "good",
                     desc: "Projects that became Approved (client sign-off) during this period, per the Activity Log — see note below." },
                 { label: "In Progress", value: inProgress, cls: "warn",

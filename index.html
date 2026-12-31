@@ -85,9 +85,14 @@
     </script>
 
     <title>WDD Survey Project Dashboard</title>
+    <link rel="expect" href="#wddPageEnd" blocking="render">
+    <style>html[data-restoring] #sec-dashboard { display: none !important; }
+        /* Keep the scrollbar space reserved so the page does not shrink when a card is opened. */
+        @media screen { html { scrollbar-gutter: stable; } }</style>
+    <script>try { var sec = sessionStorage.getItem('wdd_active_section'); if (sec && sec !== 'dashboard') { document.documentElement.setAttribute('data-restoring', '1'); setTimeout(function () { document.documentElement.removeAttribute('data-restoring'); }, 6000); } } catch (e) {}</script>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=IBM+Plex+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=IBM+Plex+Mono:wght@400;500;600;700&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
     <!-- Paged.js: gives printed multi-page reports a real "Page X of Y" in
          the bottom-right corner (see wddPaginateForPrint). auto:false is
          critical here — without it, Paged.js tries to repaginate the ENTIRE
@@ -3090,6 +3095,7 @@ if (typeof Chart !== "undefined") { Chart.defaults.color = "#334155"; }
         .ms-entry-panel.show {
             display: block;
         }
+        #qcEntryPanel:not(.qc-all) .qc-more { display: none; }
         #qcEntryPanel .field label {
             text-align: center;
         }
@@ -3885,15 +3891,18 @@ html.wdd-unlocked #wddPinLock{display:none}
          stylesheet class) so it renders correctly on the very first
          frame with no dependency on the rest of the CSS having parsed
          yet. -->
-    <div id="wddBootOverlay" style="position:fixed;inset:0;z-index:99999;display:flex;">
+    <div id="wddBootOverlay" style="display:none;">
         <div id="wddBootSide" style="width:var(--sidebar-w);flex-shrink:0;background:#ffffff;transition:width .2s ease;"></div>
         <div style="flex:1;min-width:0;background:#f3f6fb;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:14px;">
+            <div id="wddBootBusy" style="display:flex;flex-direction:column;align-items:center;gap:14px;opacity:0;animation:wddBootLate 0s linear .8s forwards;">
             <div style="width:34px;height:34px;border-radius:50%;border:3px solid #dbe4f3;border-top-color:#2484e4;animation:wddBootSpin .8s linear infinite;"></div>
             <div style="font-family:'Inter',-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;font-size:12px;font-weight:600;color:#5b6577;letter-spacing:.3px;">Loading WDD Survey Portal…</div>
+            </div>
         </div>
     </div>
     <style>
         @keyframes wddBootSpin { to { transform: rotate(360deg); } }
+        @keyframes wddBootLate { to { opacity: 1; } }
         #wddBootOverlay.wdd-hide { opacity: 0; pointer-events: none; transition: opacity .18s ease; }
         /* Match each sidebar accent theme's actual background so the
            strip is right regardless of which theme was last chosen
@@ -4387,6 +4396,37 @@ html.wdd-unlocked #wddPinLock{display:none}
                                 <div class="stat-icon">🔄</div>
                             </div>
                         </div>
+                    </div>
+
+                    <div class="card" style="margin-top:16px;">
+                        <div class="card-header" style="flex-wrap:wrap;gap:12px;">
+                            <div>
+                                <div class="card-title"><span class="icon">👷</span> Projects by Team</div>
+                                <div class="card-subtitle" id="dashTeamNote"></div>
+                            </div>
+                            <div style="display:flex;gap:10px;align-items:flex-end;flex-wrap:wrap;">
+                                <div class="filter-group" style="min-width:120px;">
+                                    <div class="filter-label">Year</div>
+                                    <select class="filter-input" id="dashTeamYear" onchange="renderDashTeamTable()"></select>
+                                </div>
+                                <div class="filter-group" style="min-width:120px;">
+                                    <div class="filter-label">Month</div>
+                                    <select class="filter-input" id="dashTeamMonth" onchange="renderDashTeamTable()"></select>
+                                </div>
+                                <div class="filter-group" style="min-width:120px;">
+                                    <div class="filter-label">Team</div>
+                                    <select class="filter-input" id="dashTeamTeam" onchange="renderDashTeamTable()"></select>
+                                </div>
+                                <div class="filter-group" style="min-width:120px;">
+                                    <div class="filter-label">Status</div>
+                                    <select class="filter-input" id="dashTeamStatus" onchange="renderDashTeamTable()"></select>
+                                </div>
+                            </div>
+                        </div>
+                        <table class="breakdown-table" style="max-width:800px;">
+                            <thead><tr><th>#</th><th>Team</th><th>Projects</th><th style="width:45%;">Share</th></tr></thead>
+                            <tbody id="dashTeamBody"></tbody>
+                        </table>
                     </div>
 
                     <div class="card" style="margin-top:16px;">
@@ -4929,11 +4969,11 @@ html.wdd-unlocked #wddPinLock{display:none}
                         <div class="form-grid">
                             <div class="form-section-label">Project</div>
                             <div class="field"><label>Project # *</label><input type="text" id="qc_projectNumber" placeholder="e.g. PRJ-001" onblur="this.value=this.value.replace(/\s+/g,&#39;&#39;);qcAutofillFromRecords()"></div>
-                            <div class="field"><label>Area</label><input type="text" id="qc_area" autocomplete="off" placeholder="Area name" oninput="showFieldAC('qc_area','ac_qc_area','Area')" onblur="hideAC('ac_qc_area');titleCase(this)"><div class="ac-list" id="ac_qc_area" style="display:none"></div></div>
-                            <div class="field"><label>Contractor</label><input type="text" id="qc_contractor" autocomplete="off" placeholder="Contractor name" oninput="showContractorAC(&#39;qc_contractor&#39;,&#39;ac_qc_contractor&#39;)" onblur="hideAC(&#39;ac_qc_contractor&#39;);titleCase(this)"><div class="ac-list" id="ac_qc_contractor" style="display:none"></div></div>
+                            <div class="field qc-more"><label>Area</label><input type="text" id="qc_area" autocomplete="off" placeholder="Area name" oninput="showFieldAC('qc_area','ac_qc_area','Area')" onblur="hideAC('ac_qc_area');titleCase(this)"><div class="ac-list" id="ac_qc_area" style="display:none"></div></div>
+                            <div class="field qc-more"><label>Contractor</label><input type="text" id="qc_contractor" autocomplete="off" placeholder="Contractor name" oninput="showContractorAC(&#39;qc_contractor&#39;,&#39;ac_qc_contractor&#39;)" onblur="hideAC(&#39;ac_qc_contractor&#39;);titleCase(this)"><div class="ac-list" id="ac_qc_contractor" style="display:none"></div></div>
                             <div class="field"><label>Shared with GIS Editor</label><input type="date" id="qc_received" title="When the survey team handed the final survey data off to the GIS Editor — not when QC received it"></div>
                             <div class="field"><label>Received from GIS Editor</label><input type="date" id="qc_receivedFromGis" title="When the GIS Editor finished and handed the completed data to QC — this is what the Days column measures from"></div>
-                            <div class="field"><label>Team</label>
+                            <div class="field qc-more"><label>Team</label>
                                 <select id="qc_team">
                                     <option value=""> Select Team </option>
                                     <option value="07">07</option>
@@ -4943,7 +4983,7 @@ html.wdd-unlocked #wddPinLock{display:none}
                                 </select>
                             </div>
                             <div class="form-section-label">QC Dates</div>
-                            <div class="field"><label>Last Survey</label><input type="date" id="qc_lastSurvey"></div>
+                            <div class="field qc-more"><label>Last Survey</label><input type="date" id="qc_lastSurvey"></div>
                             <div class="field"><label>QC Start</label><input type="date" id="qc_qcStart" onchange="qcAutoStatusFromDates()"></div>
                             <div class="field"><label>QC End</label><input type="date" id="qc_qcEnd" onchange="qcAutoStatusFromDates()"></div>
                             <div class="field"><label>Submitted</label><input type="date" id="qc_submitted"></div>
@@ -4956,7 +4996,7 @@ html.wdd-unlocked #wddPinLock{display:none}
                                     <option value="Completed">Completed</option>
                                 </select>
                             </div>
-                            <div class="field">
+                            <div class="field qc-more">
                                 <label>GIS Data</label>
                                 <select id="qc_gisData">
                                     <option value=""> Select </option>
@@ -4964,7 +5004,7 @@ html.wdd-unlocked #wddPinLock{display:none}
                                     <option value="NO">NO</option>
                                 </select>
                             </div>
-                            <div class="field">
+                            <div class="field qc-more">
                                 <label>Asbuilt</label>
                                 <select id="qc_asbuilt">
                                     <option value=""> Select </option>
@@ -4972,9 +5012,10 @@ html.wdd-unlocked #wddPinLock{display:none}
                                     <option value="No" selected>No</option>
                                 </select>
                             </div>
-                            <div class="field"><label>EWA Communication</label><input type="date" id="qc_ewaCommunication"><div id="qc_ewaLegacyNote" style="display:none;font-size:11px;color:#b45309;margin-top:3px;"></div></div>
+                            <div class="field qc-more"><label>EWA Communication</label><input type="date" id="qc_ewaCommunication"><div id="qc_ewaLegacyNote" style="display:none;font-size:11px;color:#b45309;margin-top:3px;"></div></div>
                             <div class="field" style="grid-column:1/-1;"><label>Remarks</label><input type="text" id="qc_remarks" placeholder="Any notes..."></div>
                         </div>
+                        <div style="padding:0 16px 10px;"><button type="button" class="btn btn-ghost btn-sm" aria-expanded="false" onclick="const o=document.getElementById('qcEntryPanel').classList.toggle('qc-all');this.setAttribute('aria-expanded',o);this.textContent=o?'Show fewer fields':'Show 7 more fields';">Show 7 more fields</button></div>
                         <div class="btn-row">
                             <button class="btn btn-primary" id="qcSaveBtn" onclick="qcSaveEntry()">💾 Save QC Project</button>
                             <button class="btn btn-ghost" onclick="qcResetForm()">Reset</button>
@@ -5568,6 +5609,12 @@ html.wdd-unlocked #wddPinLock{display:none}
                                 <button class="btn btn-primary" onclick="mgmtGenerateReport()">⚡ Generate Report</button>
                                 <button class="btn btn-outline" onclick="mgmtResetFilters()">↺ Reset Filters</button>
                             </div>
+                            <details style="flex:1 0 100%;width:100%;grid-column:1/-1;margin:10px 0;" ontoggle="if (this.open) mgmtFillMultiList()">
+                                <summary style="cursor:pointer;font-weight:600;">📊 Export several reports to Excel</summary>
+                                <div id="mgmtMultiList" style="display:flex;flex-wrap:wrap;gap:8px 18px;margin:10px 0;"></div>
+                                <button type="button" class="btn btn-ghost btn-sm" onclick="const c=[...document.querySelectorAll('#mgmtMultiList input')];const on=c.some(x=>!x.checked);c.forEach(x=>x.checked=on);">Select / clear all</button>
+                                <button type="button" class="btn btn-success btn-sm" onclick="mgmtExportExcelMulti()">📥 Export Selected</button>
+                            </details>
                         </div>
 
                         <div class="filter-bar no-print" id="mgmtExportBar" style="display:none;">
@@ -6521,6 +6568,7 @@ html.wdd-unlocked #wddPinLock{display:none}
                                     (Survey Date pending &nbsp;·&nbsp; <span id="msActiveCount">3</span>)
                                 </span>
                             </div>
+                            <button type="button" class="btn btn-success btn-sm no-print" style="margin-left:auto;margin-right:8px;" onclick="msExportActive()">📥 Export Active Jobs</button>
                             <span id="moduleUpdateMaintenance" class="filter-active-tag" style="background:#eef2ff;color:#4338ca;">—</span>
                         </div>
                         <div class="table-wrap">
@@ -8043,13 +8091,30 @@ html.wdd-unlocked #wddPinLock{display:none}
         // copy rather than going stale. WDD_BUILD_VERSION is a simple
         // human-readable label (bump it on meaningful rounds of changes);
         // WDD_BUILD_NUMBER/TIMESTAMP track the exact edit.
-        const WDD_BUILD_VERSION = "v3.97";
-        const WDD_BUILD_TIMESTAMP = "27/12/2026 09:00 local time (UTC+03:00)";
-        const WDD_BUILD_NUMBER = "20261227.0900";
+        const WDD_BUILD_VERSION = "v4.10";
+        const WDD_BUILD_TIMESTAMP = "31/12/2026 20:00 local time (UTC+03:00)";
+        const WDD_BUILD_NUMBER = "20261231.2000";
         // REQUIRED BUILD CHANGELOG: update this list and the build number /
         // timestamp every time the HTML build is changed. On first load of a
         // new build, the entry is persisted to the Activity Log's Updated Values.
         const WDD_BUILD_CHANGES = [
+            "Dashboard: added Projects by Team table with Year, Month, Team and Status filters",
+            "Screen no longer shrinks sideways when the scrollbar appears",
+            "Global Search: project details can also open the project in QC Projects",
+            "Refresh: removed the full-screen loading cover; page is drawn once it has loaded",
+            "Refresh: loading spinner shows only when loading is slow, to reduce screen flicker",
+            "Extra Time Allowances: redesigned month details popup",
+            "Management Reports Excel: all table columns sized to their content",
+            "Management Reports Excel: short tables are no longer stretched across the page",
+            "Management Reports Excel: percentages are stored as numbers, removing the green warning marks",
+            "Management Reports: multi-report Excel option moved to its own line",
+            "Management Reports: export several report types into one Excel file, one sheet each",
+            "Management Reports: Excel export now follows the PDF layout on one sheet",
+            "QC: seven less-used entry fields are hidden behind Show 7 more fields",
+            "Reminders: confirm before finishing a future reminder; offer to undo a mistaken Submitted status",
+            "Maintenance: added Export Active Jobs, recorded in the Activity Log",
+            "Survey Team: blank template lists names from allowance and vacation records",
+            "NHC: average shown for complete months only",
             "Management Report: the note under Total Projects Completed (and the other Completed counts) now says what is actually counted - projects whose survey is finished, i.e. Status = Completed or Submitted, with the Last Survey date inside the period. The numbers are unchanged; only the wording was wrong, which made the figure look different from the Project Records Completed filter",
             "Add / Edit Entry: default quantities - Main Pipes and Service Pipes boxes now start at 0.00 and every other quantity (Fittings, Blank Saddle, Water Service Point, Manifold) at 0. The same defaults are used for a new entry, when a box is left empty, when switching parts, and when an older project with blank boxes is opened for editing (before, those showed empty)",
             "Global Search - project details window, refinements: every quantity now has a thousands comma (2,157.27); the pipe total sits in its own box at the right end of the Main Pipe / Service Pipe row so it never drops under the chips; when only one part has quantities the parts are shown as one-line summaries instead of repeating all the chips (with two or more parts holding quantities each part still gets its own card)",
@@ -8727,6 +8792,16 @@ html.wdd-unlocked #wddPinLock{display:none}
             try { f.restore(!!fromUser); } catch (e) {}
         }
         window.wddRestoreOpenedFilter = wddRestoreOpenedFilter;
+        // Project details also offer QC Projects, when that project has a QC record.
+        function wddQcOpenButton(projectNumber) {
+            const key = String(projectNumber || "").trim().toLowerCase();
+            const qc = key && qcRecords.find(q => String(q.projectNumber || "").trim().toLowerCase() === key);
+            if (!qc) return "";
+            const id = String(qc.id).replace(/[^\w-]/g, "");
+            return `<button type="button" onclick="wddOpenRecordInModule('qc', '${id}')" title="Go to this project in QC Projects"
+                style="background:transparent;color:#fff;border:1px solid rgba(255,255,255,.45);border-radius:8px;padding:6px 12px;font-size:12px;font-weight:700;cursor:pointer;font-family:inherit;white-space:nowrap;">&#8599; Open in QC Projects</button>`;
+        }
+
         function wddOpenRecordInModule(mod, id) {
             const cfg = WDD_OPEN_IN_MODULE[mod];
             const rec = globalSearchFindRecord(mod, id);
@@ -8967,6 +9042,7 @@ html.wdd-unlocked #wddPinLock{display:none}
                             ${WDD_OPEN_IN_MODULE[mod] ? `<button type="button" onclick="wddOpenRecordInModule('${mod}', '${String(id).replace(/\\/g, "\\\\").replace(/'/g, "\\'")}')"
                                 title="Go to this record in its own page"
                                 style="background:transparent;color:#fff;border:1px solid rgba(255,255,255,.45);border-radius:8px;padding:6px 12px;font-size:12px;font-weight:700;cursor:pointer;font-family:inherit;white-space:nowrap;">&#8599; ${WDD_OPEN_IN_MODULE[mod].label}</button>` : ""}
+                            ${mod === "survey" ? wddQcOpenButton(idLabel) : ""}
                             <span style="cursor:pointer;font-size:18px;" onclick="document.getElementById('wddRecordDetailsModal').remove();">✕</span>
                         </div>
                     </div>
@@ -13552,7 +13628,7 @@ html.wdd-unlocked #wddPinLock{display:none}
                 const rows = g.fields.map(f => ({ f, v: sum(f) }));
                 const max = Math.max(...rows.map(r => r.v), 0);
                 const body = rows.filter(r => r.v > 0).sort((a, b) => b.v - a.v).map(r =>
-                    `<div class="inv-row"><span class="inv-code">${r.f}</span><div class="inv-bar"><i style="width:${max ? Math.max(r.v / max * 100, 2) : 0}%"></i></div>` +
+                    `<div class="inv-row"><span class="inv-code">${escHtml(r.f)}</span><div class="inv-bar"><i style="width:${max ? Math.max(r.v / max * 100, 2) : 0}%"></i></div>` +
                     `<span class="inv-num">${fmt(r.v, g.count)}</span><span class="inv-pct">${total ? Math.round(r.v / total * 100) : 0}%</span></div>`).join("");
                 groupHtml += `<div class="inv-group" style="--acc:${g.acc};--acc2:${g.acc2};">` +
                     `<div class="inv-group-head"><div class="inv-ico">${g.ico}</div><div><div class="inv-gt">${g.title}</div>` +
@@ -13725,7 +13801,49 @@ html.wdd-unlocked #wddPinLock{display:none}
         // Deliberately does NOT touch Monthly Projects Count (renderChart) -
         // that chart has its own independent Year filter (#chartFilterYear)
         // and shouldn't redraw just because the Dashboard Year filter changed.
+        // Dashboard "Projects by Team": Year / Month come from each project's Last Survey date.
+        function renderDashTeamTable() {
+            const body = document.getElementById("dashTeamBody");
+            if (!body) return;
+            const rows = records.map(r => ({
+                year: String(r["Year"] || ""), month: String(r["Month"] || ""),
+                team: normalizeTeamValue(r["Team"]) || "Not assigned",
+                status: normalizeStatusValue(wddStatusForStats(r["Status"])) || "Not set"
+            }));
+            const order = m => { const i = ["jan","feb","mar","apr","may","jun","jul","aug","sep","oct","nov","dec"].indexOf(m.slice(0, 3).toLowerCase()); return i < 0 ? Number(m) : i + 1; };
+            const fill = (id, key, sort, initial) => {
+                const el = document.getElementById(id);
+                const values = [...new Set(rows.map(r => r[key]).filter(Boolean))].sort(sort);
+                // Defaults (this year / month) are applied once, when data is first there.
+                const wanted = el.dataset.ready ? el.value : (values.find(initial || (() => false)) || "");
+                el.innerHTML = `<option value="">All</option>` + values.map(v => `<option value="${escHtml(v)}">${escHtml(v)}</option>`).join("");
+                el.value = values.includes(wanted) ? wanted : "";
+                if (rows.length) el.dataset.ready = "1";
+                return el.value;
+            };
+            const now = new Date();
+            const year = fill("dashTeamYear", "year", (a, b) => b - a, v => v === String(now.getFullYear()));
+            const month = fill("dashTeamMonth", "month", (a, b) => order(a) - order(b), v => order(v) === now.getMonth() + 1);
+            const team = fill("dashTeamTeam", "team", (a, b) => a.localeCompare(b, undefined, { numeric: true }));
+            const status = fill("dashTeamStatus", "status", (a, b) => a.localeCompare(b));
+            const list = rows.filter(r => (!year || r.year === year) && (!month || r.month === month) && (!status || r.status === status));
+            const counts = {};
+            list.forEach(r => { counts[r.team] = (counts[r.team] || 0) + 1; });
+            // Share is of all teams, so it stays meaningful when one team is picked.
+            const shown = Object.entries(counts).filter(([t]) => !team || t === team).sort((a, b) => b[1] - a[1]);
+            const total = shown.reduce((t, e) => t + e[1], 0);
+            body.innerHTML = shown.length ? shown.map(([t, n], i) => {
+                const share = Math.round(n / list.length * 1000) / 10;
+                return `<tr><td>${i + 1}</td><td><strong>${escHtml(t)}</strong></td><td>${n}</td><td>
+                    <div style="display:flex;align-items:center;gap:8px;"><div style="flex:1;height:8px;border-radius:4px;background:rgba(100,116,139,.18);overflow:hidden;"><div style="width:${share}%;height:100%;background:#2484e4;"></div></div><span style="width:48px;text-align:right;">${share}%</span></div></td></tr>`;
+            }).join("") + `<tr style="font-weight:800;"><td></td><td>Grand Total</td><td>${total}</td><td style="text-align:right;">${Math.round(total / list.length * 1000) / 10}%</td></tr>`
+                : `<tr><td colspan="4" style="text-align:center;">No projects match these filters.</td></tr>`;
+            document.getElementById("dashTeamNote").textContent = `${month || "All months"} ${year || "(all years)"} · ${status || "All statuses"} · by Last Survey date`;
+        }
+        window.renderDashTeamTable = renderDashTeamTable;
+
         function renderDashboardCore() {
+            renderDashTeamTable();
             updateDashboardYearOptions();
             const dashYear = (document.getElementById("dashYearFilter")?.value || "").trim();
             const source = dashYear ? records.filter(r => String(r["Received"] || "").trim() === dashYear) : records;
@@ -18212,12 +18330,12 @@ html.wdd-unlocked #wddPinLock{display:none}
                   <td>${dmy(r.qcEnd)}</td>
                   <td>${qcDaysCellHtml(r)}</td>
                   <td><span class="badge ${qcStatusBadgeClass(r.status)}">${r.status||"Not Started"}</span></td>
-                  <td>${r.gisData?`<span class="badge ${r.gisData==='YES'?'badge-complete':'badge-none'}">${r.gisData}</span>`:''}</td>
+                  <td>${r.gisData?`<span class="badge ${r.gisData==='YES'?'badge-complete':'badge-none'}">${escHtml(r.gisData)}</span>`:''}</td>
                   <td>${qcEwaCommDisplay(r.ewaCommunication)}</td>
                   <td>${dmy(r.submitted)}</td>
                   <td>${escHtml(r.team||"")}</td>
                   <td class="col-remarks" style="text-align:left;">${escHtml(r.remarks||"")}</td>
-                  <td>${r.asbuilt?`<span class="badge ${r.asbuilt==='Yes'?'badge-complete':'badge-none'}">${r.asbuilt}</span>`:''}</td>
+                  <td>${r.asbuilt?`<span class="badge ${r.asbuilt==='Yes'?'badge-complete':'badge-none'}">${escHtml(r.asbuilt)}</span>`:''}</td>
                   <td class="no-print">
                     <span class="action-cell"><button class="btn-icon" onclick="qcEditRecord('${r.id}')" title="Edit">✏️</button>
                     <button class="btn-icon btn-icon-danger" onclick="qcDeleteRecord('${r.id}')" title="Delete">🗑️</button></span>
@@ -18331,12 +18449,12 @@ html.wdd-unlocked #wddPinLock{display:none}
                   <td>${dmy(r.qcEnd)}</td>
                   <td>${qcDaysSinceEntry(r)===null ? "—" : qcDaysSinceEntry(r)}</td>
                   <td>${r.status||"Not Started"}</td>
-                  <td>${r.gisData||""}</td>
+                  <td>${escHtml(r.gisData||"")}</td>
                   <td class="pc-wrap">${qcEwaCommDisplay(r.ewaCommunication)}</td>
                   <td>${dmy(r.submitted)}</td>
                   <td>${escHtml(r.team||"")}</td>
                   <td class="pc-wrap" style="text-align:left;">${escHtml(r.remarks||"")}</td>
-                  <td>${r.asbuilt||""}</td>
+                  <td>${escHtml(r.asbuilt||"")}</td>
                 </tr>`).join("");
             document.getElementById("printSummary").innerHTML = `
             <div class="ps-head">
@@ -20015,7 +20133,34 @@ html.wdd-unlocked #wddPinLock{display:none}
 
         // Monthly counts + Chart.js config for the trend chart. Shared by the
         // NHC Dashboard and the printed Year summary so both show the same chart.
-        function nhcTrendChartSetup(source, selectedYear, ctx2d, chartType) {
+        // Months the average is taken over: first to last month that has connections.
+        function nhcActiveMonths(counts) {
+            const first = counts.findIndex(c => c > 0);
+            if (first < 0) return [];
+            let last = counts.length - 1;
+            while (!(counts[last] > 0)) last--;
+            return counts.map((c, i) => (i >= first && i <= last) ? (c || 0) : null);
+        }
+
+        // Average uses completed months only. A date range gets no average
+        // unless it runs from the 1st of a month to the end of a finished month.
+        function nhcAverageMonths(counts, source, selectedYear, ignoreRange) {
+            const now = new Date();
+            const from = ignoreRange ? "" : String(nhcVal("nhcFilterFrom") || "").trim();
+            const to = ignoreRange ? "" : String(nhcVal("nhcFilterTo") || "").trim();
+            if (from || to) {
+                if (!from || !to) return [];
+                const [y, m, d] = to.split("-").map(Number);
+                if (!from.endsWith("-01") || d !== new Date(y, m, 0).getDate() || new Date(y, m, 1) > now) return [];
+                return nhcActiveMonths(counts);
+            }
+            const year = String(now.getFullYear());
+            const currentOnly = selectedYear ? selectedYear === year :
+                source.every(r => String(deriveMonthYear(r["Date"] || "").year) === year);
+            return nhcActiveMonths(currentOnly ? counts.map((c, i) => i >= now.getMonth() ? null : c) : counts);
+        }
+
+        function nhcTrendChartSetup(source, selectedYear, ctx2d, chartType, ignoreRange) {
             const counts = new Array(12).fill(0);
             source.forEach(r => {
                 const my = deriveMonthYear(r["Date"] || "");
@@ -20039,7 +20184,8 @@ html.wdd-unlocked #wddPinLock{display:none}
             // dashed Average line (the figure in the Avg badge).
             const isBar = chartType === "bar";
             const trendLabel = selectedYear ? `House Connections (${selectedYear})` : "House Connections (All Years)";
-            const shown = counts.filter(c => c !== null);
+            const active = nhcAverageMonths(counts, source, selectedYear, ignoreRange);
+            const shown = active.filter(c => c !== null);
             const avg = shown.length ? shown.reduce((t, c) => t + c, 0) / shown.length : 0;
             const NHC = "#db2777", NHC_LIGHT = "#f472b6";
             const vGrad = (c1, c2) => cx => {
@@ -20065,7 +20211,7 @@ html.wdd-unlocked #wddPinLock{display:none}
             const datasets = [main];
             if (shown.length > 1 && avg > 0) datasets.push({
                 type: "line", label: `Average (${Math.round(avg)}/mo)`, noLabels: true, order: 0,
-                data: counts.map(c => c === null ? null : Math.round(avg * 10) / 10),
+                data: active.map(c => c === null ? null : Math.round(avg * 10) / 10),
                 borderColor: "#64748b", borderDash: [6, 5], borderWidth: 1.8, pointRadius: 0, pointHoverRadius: 0, fill: false, tension: 0, spanGaps: false
             });
             const nowIdx = selectedYear && selectedYear === curYear ? curMonthIdx : -1; // only meaningful when one year is shown
@@ -20169,10 +20315,10 @@ html.wdd-unlocked #wddPinLock{display:none}
             // blanked-out future months, includes genuine zero months).
             const avgEl = document.getElementById("nhcMonthlyTrendAvg");
             if (avgEl) {
-                const countedMonths = counts.filter(c => c !== null);
+                const countedMonths = nhcAverageMonths(counts, source, selectedYear).filter(c => c !== null);
                 const avg = countedMonths.length ?
                     (countedMonths.reduce((s, c) => s + c, 0) / countedMonths.length) : 0;
-                avgEl.textContent = countedMonths.length ? `Avg: ${Math.round(avg)}/mo` : "Avg: —";
+                avgEl.textContent = countedMonths.length ? `Avg: ${Math.round(avg)}/mo` : "";
             }
 
             if (nhcMonthlyTrendChartInstance) { nhcMonthlyTrendChartInstance.destroy();
@@ -20193,18 +20339,18 @@ html.wdd-unlocked #wddPinLock{display:none}
 
         // The same chart as an image, for the printed Year summary. An image
         // (not a live canvas / SVG) is what survives the print paginator.
-        async function nhcTrendChartImage(source, selectedYear) {
+        async function nhcTrendChartImage(source, selectedYear, ignoreRange) {
             try {
                 if (typeof Chart === "undefined") await ensureLib("Chart");
                 if (typeof Chart === "undefined" || !source.length) return null;
                 const cv = document.createElement("canvas");
                 cv.width = 900; cv.height = 300;
-                const setup = nhcTrendChartSetup(source, selectedYear, cv.getContext("2d"), nhcTrendChartType);
+                const setup = nhcTrendChartSetup(source, selectedYear, cv.getContext("2d"), nhcTrendChartType, ignoreRange);
                 Object.assign(setup.config.options, { responsive: false, animation: false, devicePixelRatio: 2 });
                 const chart = new Chart(cv, setup.config);
                 const url = cv.toDataURL("image/png");
                 chart.destroy();
-                const counted = setup.counts.filter(c => c !== null);
+                const counted = nhcAverageMonths(setup.counts, source, selectedYear, ignoreRange).filter(c => c !== null);
                 const avg = counted.length ? Math.round(counted.reduce((t, c) => t + c, 0) / counted.length) : null;
                 return { url, avg };
             } catch (e) { return null; }
@@ -21174,7 +21320,7 @@ html.wdd-unlocked #wddPinLock{display:none}
             const trendYear = forceYear || (nhcVal("nhcFilterYear") || "").trim() || (mYears.length ? mYears[0] : "");
             let trendSection = "";
             if (isYearReport && trendYear) {
-                const img = await nhcTrendChartImage(src, trendYear);
+                const img = await nhcTrendChartImage(src, trendYear, !!(all || forceYear));
                 if (img) trendSection = `<div style="margin-top:16px;page-break-inside:avoid;break-inside:avoid;">
                     <div class="ps-h3">Monthly Trend${img.avg !== null ? ` <span style="float:right;text-transform:none;letter-spacing:0;font-weight:600">Avg: ${img.avg}/mo</span>` : ""}</div>
                     <img src="${img.url}" alt="Monthly Trend ${trendYear}" style="display:block;width:100%;height:auto;-webkit-print-color-adjust:exact;print-color-adjust:exact;"></div>`;
@@ -22115,6 +22261,15 @@ html.wdd-unlocked #wddPinLock{display:none}
         }
 
         // ---- Export / Import / Backup / Print ----
+        // Exports exactly the jobs listed under Active Maintenance Jobs (current filters, no Survey Date).
+        async function msExportActive() {
+            const list = msFiltered.filter(r => !r["Survey Date"]);
+            if (!list.length) { alert("No active jobs to export."); return; }
+            const rows = list.map(r => MS_COLS.map(c => c === "Survey Start" && r[c] && r["Survey Start Estimated"] ?
+                "~" + dmy(r[c]) : MS_DATE_FIELDS.includes(c) ? (r[c] ? dmy(r[c]) : "") : c === "GIS Data" ? msGisOf(r) : (r[c] || "")));
+            await wddExportStyledXlsx("Maintenance_Active_" + todayDateStr() + ".xlsx", MS_COLS.map(msColLabel), rows);
+        }
+
         async function msExportCSV(all) {
             const list = all ? msRecords : (msFiltered.length || msHasFilter() ? msFiltered : msRecords);
             if (!list.length) { alert("No data."); return; }
@@ -22721,6 +22876,7 @@ html.wdd-unlocked #wddPinLock{display:none}
                     else if (!confirm(`Project "${linkedProject}" was not found in the WDD Project Registry.\n\nCompleting this reminder will NOT update any project. Save anyway?`)) return;
                 }
             }
+            if (title.toLowerCase() === REMINDER_AUTO_TITLE && dueDate > todayDateStr()) reminderOfferUndoSubmission(linkedProjectFinal);
             if (editingReminderId) {
                 const idx = reminderRecords.findIndex(r => r.id === editingReminderId);
                 const prevSnapshot = idx >= 0 ? { ...reminderRecords[idx] } : null;
@@ -22868,11 +23024,32 @@ html.wdd-unlocked #wddPinLock{display:none}
         // reminderRecords with archived:true, hidden from the default view
         // (see reminderRender), and reachable via "View Archive" — restore
         // or delete them permanently from there.
+        function reminderOfferUndoSubmission(prj) {
+            const proj = reminderFindProject(prj);
+            const sent = proj ? String(proj["Submission Date"] || "").trim() : "";
+            if (!sent || String(proj["Approved"] || "").toUpperCase() === "YES") return;
+            const name = proj["Prj Number"];
+            if (!confirm(`${name} is marked Submitted (${dmy(sent)}), but this reminder is for a future date.\n\nWas it marked by mistake?\n\nOK = set it back to Completed     Cancel = keep it Submitted`)) return;
+            const prev = { ...proj };
+            proj["Submission Date"] = "";
+            proj["Approved"] = "";
+            proj["Status"] = "Completed";
+            saveData();
+            const qc = qcRecords.find(q => String(q.projectNumber || "").toLowerCase() === String(name).toLowerCase());
+            if (qc && qc.submitted === sent) { qc.submitted = ""; qcSave(); qcRender(); }
+            trackActivity("survey", "edited", 1, name, prev, { ...proj });
+            try { applyFilters(); renderDashboard(); } catch (e) {}
+        }
+
         function reminderMarkDone(id) {
             const r = reminderRecords.find(x => x.id === id);
             if (!r) return;
             // Data Submission -> mark the linked project Submitted (see above).
             // Skipped for a one-off that's already archived, so it can't apply twice.
+            if (!r.archived && r.dueDate > todayDateStr()) {
+                const extra = reminderIsDataSubmission(r) && r.linkedProject ? `\n\nThis will also mark project ${r.linkedProject} as Submitted today.` : "";
+                if (!confirm(`This reminder is not due until ${dmy(r.dueDate)}.${extra}\n\nFinish it now?`)) return;
+            }
             const registryMsg = r.archived ? null : reminderApplySubmission(r);
             if (r.recurrence && r.recurrence !== "none") {
                 r.dueDate = reminderNextDue(r.dueDate, r.recurrence);
@@ -24504,35 +24681,43 @@ html.wdd-unlocked #wddPinLock{display:none}
                 "display:flex;align-items:center;justify-content:center;font-family:inherit;padding:20px;";
             const close = "document.getElementById('wddEwtMonthModal').remove();";
             const hasRemarks = people.some(p => p.remarks.length);
-            const cell = "padding:7px 12px;font-size:13px;";
-            const th = (t, align) => `<th style="padding:7px 12px;text-align:${align || "center"};font-size:10.5px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:#64748b;background:#f8fafc;border-bottom:1px solid #e2e8f0;">${t}</th>`;
-            const rowsHtml = people.map((p, i) => `
-                <tr style="${i % 2 ? "background:#fafbfd;" : ""}">
-                    <td style="${cell}text-align:center;color:#94a3b8;width:34px;">${i + 1}</td>
-                    <td style="${cell}text-align:left;font-weight:600;color:#0f172a;">${escHtml(p.name)}</td>
-                    <td style="${cell}text-align:right;font-weight:700;color:#0f172a;white-space:nowrap;font-variant-numeric:tabular-nums;">${ewtFmtCurrency(p.amount)}</td>
-                    ${hasRemarks ? `<td style="${cell}text-align:left;color:#64748b;font-size:12px;">${escHtml(p.remarks.join(" · "))}</td>` : ""}
-                </tr>`).join("");
-            const body = people.length ? `
-                <table style="width:100%;border-collapse:collapse;">
-                    <thead><tr>${th("#")}${th("Name")}${th("Amount")}${hasRemarks ? th("Remarks") : ""}</tr></thead>
-                    <tbody>${rowsHtml}</tbody>
-                    <tfoot><tr style="background:#eef3fb;">
-                        <td style="padding:8px 12px;border-top:1px solid #cbd5e1;"></td>
-                        <td style="padding:8px 12px;border-top:1px solid #cbd5e1;text-align:left;font-weight:800;font-size:13px;color:#0f172a;font-family:inherit;">Total</td>
-                        <td style="padding:8px 12px;border-top:1px solid #cbd5e1;text-align:right;font-weight:800;font-size:13px;color:#0f172a;white-space:nowrap;font-family:inherit;font-variant-numeric:tabular-nums;">${ewtFmtCurrency(total)}</td>
-                        ${hasRemarks ? '<td style="border-top:1px solid #cbd5e1;"></td>' : ""}
-                    </tr></tfoot>
-                </table>` : `<div style="padding:22px 18px;color:#64748b;font-size:13px;text-align:center;">No Extra Time Allowances recorded for ${escHtml(monthName)} ${escHtml(String(yr))}.</div>`;
-            const sub = people.length ? `${escHtml(monthName)} ${escHtml(String(yr))} · ${people.length} ${people.length === 1 ? "person" : "people"}` : `${escHtml(monthName)} ${escHtml(String(yr))}`;
-            el.innerHTML = `
-                <div style="background:#fff;border-radius:12px;max-width:${hasRemarks ? 560 : 440}px;width:100%;max-height:80vh;display:flex;flex-direction:column;box-shadow:0 18px 48px rgba(15,23,42,.35);overflow:hidden;">
-                    <div style="padding:12px 16px;background:#0d1b2a;color:#fff;display:flex;justify-content:space-between;align-items:center;flex-shrink:0;">
-                        <div>
-                            <div style="font-size:14.5px;font-weight:700;line-height:1.25;">⏱️ Extra Time Allowances</div>
-                            <div style="font-size:11.5px;opacity:.75;margin-top:2px;">${sub}</div>
+            const top = people.length ? Math.max(...people.map(p => p.amount), 0) : 0;
+            const colors = ["#1d4ed8", "#0f766e", "#7c3aed", "#b45309", "#be185d", "#0369a1"];
+            const stat = (label, value) => `<div style="flex:1;background:rgba(255,255,255,.1);border-radius:10px;padding:8px 10px;">
+                    <div style="font-size:10px;letter-spacing:.07em;text-transform:uppercase;opacity:.7;">${label}</div>
+                    <div style="font-size:15px;font-weight:800;margin-top:2px;white-space:nowrap;">${value}</div></div>`;
+            const body = people.length ? people.map((p, i) => {
+                const initials = escHtml(p.name.split(/\s+/).slice(0, 2).map(w => w.charAt(0)).join("").toUpperCase());
+                const width = top > 0 ? Math.max(0, p.amount / top * 100) : 0;
+                const share = total > 0 ? Math.round(p.amount / total * 100) + "%" : "";
+                const color = colors[i % colors.length];
+                return `<div style="display:flex;gap:12px;align-items:center;padding:10px 18px;border-bottom:1px solid #eef2f7;">
+                        <div style="width:36px;height:36px;border-radius:50%;background:${color};color:#fff;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:700;flex-shrink:0;">${initials}</div>
+                        <div style="flex:1;min-width:0;">
+                            <div style="display:flex;justify-content:space-between;gap:10px;font-size:13.5px;color:#0f172a;">
+                                <span style="font-weight:600;">${escHtml(p.name)}</span>
+                                <span style="font-weight:800;white-space:nowrap;font-variant-numeric:tabular-nums;">${ewtFmtCurrency(p.amount)}</span>
+                            </div>
+                            <div style="display:flex;align-items:center;gap:8px;margin-top:5px;">
+                                <div style="flex:1;height:6px;border-radius:3px;background:#e8edf5;overflow:hidden;"><div style="width:${width}%;height:100%;background:${color};"></div></div>
+                                <span style="font-size:11px;color:#64748b;width:32px;text-align:right;">${share}</span>
+                            </div>
+                            ${p.remarks.length ? `<div style="font-size:11.5px;color:#64748b;margin-top:4px;">${escHtml(p.remarks.join(" · "))}</div>` : ""}
                         </div>
-                        <span title="Close" style="cursor:pointer;font-size:16px;line-height:1;opacity:.85;padding:4px 6px;" onclick="${close}">✕</span>
+                    </div>`;
+            }).join("") : `<div style="padding:28px 18px;color:#64748b;font-size:13px;text-align:center;">No Extra Time Allowances recorded for ${escHtml(monthName)} ${escHtml(String(yr))}.</div>`;
+            const stats = people.length ? `<div style="display:flex;gap:8px;margin-top:12px;">${stat("Total", ewtFmtCurrency(total))}${stat("People", people.length)}${stat("Average", ewtFmtCurrency(total / people.length))}</div>` : "";
+            el.innerHTML = `
+                <div role="dialog" aria-label="Extra Time Allowances" style="background:#fff;border-radius:16px;max-width:460px;width:100%;max-height:85vh;display:flex;flex-direction:column;box-shadow:0 22px 60px rgba(15,23,42,.4);overflow:hidden;">
+                    <div style="padding:16px 18px;background:linear-gradient(135deg,#0d1b2a,#1e3a6e);color:#fff;flex-shrink:0;">
+                        <div style="display:flex;justify-content:space-between;align-items:flex-start;">
+                            <div>
+                                <div style="font-size:18px;font-weight:800;">${escHtml(monthName)} ${escHtml(String(yr))}</div>
+                                <div style="font-size:12px;opacity:.75;">⏱️ Extra Time Allowances</div>
+                            </div>
+                            <button type="button" aria-label="Close" style="cursor:pointer;border:0;border-radius:8px;width:30px;height:30px;background:rgba(255,255,255,.12);color:#fff;font-size:15px;" onclick="${close}">✕</button>
+                        </div>
+                        ${stats}
                     </div>
                     <div style="overflow-y:auto;">${body}</div>
                 </div>`;
@@ -24549,10 +24734,17 @@ html.wdd-unlocked #wddPinLock{display:none}
         // of using the Add/Edit form repeatedly.
         function ewtDownloadTemplate() {
             const headers = ["Name", "Year", "Month", "Amount", "Remarks"];
-            const example = ["John Doe", String(new Date().getFullYear()), "July", "45.500",
-                "Sample row \u2014 delete before importing"
-            ];
-            const lines = [toCSVRow(headers), toCSVRow(example)];
+            // One row per known person: names from Extra Time Allowances and Vacation records.
+            const byKey = new Map();
+            ewtNamesInUse().concat(vacationRecords.map(v => v.employeeName)).forEach(n => {
+                const name = String(n || "").trim();
+                if (name && !byKey.has(name.toLowerCase())) byKey.set(name.toLowerCase(), name);
+            });
+            const names = [...byKey.values()].sort((x, y) => x.localeCompare(y));
+            const now = new Date();
+            const month = EWT_MONTH_NAMES[String(now.getMonth() + 1).padStart(2, "0")];
+            const rows = names.map(n => [n, String(now.getFullYear()), month, "", ""]);
+            const lines = [headers, ...rows].map(toCSVRow);
             const blob = new Blob([lines.join("\n")], { type: "text/csv;charset=utf-8;" });
             const a = document.createElement("a");
             a.href = URL.createObjectURL(blob);
@@ -28620,115 +28812,173 @@ html.wdd-unlocked #wddPinLock{display:none}
         }
         window.mgmtPrintReport = mgmtPrintReport;
 
-        // ---- Excel export: one sheet per table, plus a KPI summary sheet ----
-        async function mgmtExportExcel() {
-            if (!mgmtLastReportTables.length && !mgmtLastReportKpis.length) { alert(
-                "Generate a report first."); return; }
+        // ---- Excel export: each report is one sheet, laid out like the screen / PDF report ----
+        async function mgmtExcelReady() {
             if (typeof ExcelJS === "undefined") await ensureLib("ExcelJS");
-            if (typeof ExcelJS === "undefined") {
-                alert(
-                    "Excel export needs an internet connection the first time it's used (to load the Excel library). Please try again once you're online."
-                );
-                return;
-            }
-            const wb = new ExcelJS.Workbook();
-            wb.creator = mgmtGetTitle();
-            const THIN_BORDER = { style: "thin", color: { argb: "FFB0B8C4" } };
-            const CELL_BORDER = { top: THIN_BORDER, left: THIN_BORDER, bottom: THIN_BORDER, right: THIN_BORDER };
-            const styleHeader = (row) => {
-                row.eachCell(cell => {
-                    cell.font = { bold: true, color: { argb: "FF000000" } };
-                    cell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFFFFFFF" } };
-                    cell.alignment = { vertical: "middle", horizontal: "center", wrapText: true };
-                    cell.border = CELL_BORDER;
-                });
-                row.height = 20;
-            };
-            const styleDataRow = (row) => {
-                row.eachCell({ includeEmpty: true }, cell => {
-                    cell.border = CELL_BORDER;
-                    if (typeof cell.value === "string") { const n = wddXlsxValue(cell.value, "", null); if (n !== cell.value) cell.value = n; }
-                    wddXlsxFmtCell(cell);
-                    const isNumeric = typeof cell.value === "number" ||
-                        (typeof cell.value === "string" && cell.value.trim() !== "" && !isNaN(Number(cell.value.replace(/,/g, ""))));
-                    cell.alignment = { vertical: "middle", horizontal: isNumeric ? "right" : "left" };
-                });
-                row.height = 18;
-            };
-            const autoWidth = (ws, headers, rows) => {
-                ws.columns.forEach((col, ci) => {
-                    let maxLen = String(headers[ci] ?? "").length;
-                    rows.forEach(r => { const len = String(r[ci] == null ? "" : r[ci]).length; if (len > maxLen) maxLen = len; });
-                    col.width = Math.max(8, Math.min(45, maxLen + 3));
-                });
-            };
-            // Same "purely-numeric text -> real number" treatment as the
-            // shared wddExportStyledXlsx exporter — a formatted total like
-            // "1,234" or a bare count becomes a real Excel number; anything
-            // with a %, /, or letter in it (a composite value like "12/34
-            // (35%)") is left as text since it isn't actually one number.
-            const numOrText = v => {
-                if (typeof v !== "string") return v;
-                const s = v.trim();
-                if (s === "") return v;
-                const stripped = s.replace(/,/g, "");
-                return /^-?\d+(\.\d+)?$/.test(stripped) ? Number(stripped) : v;
-            };
-            // The first sheet always carries the report title, report name, period and filters. Reports without
-            // key metrics (Monthly Details, Trend, Work Breakdown, Top & Bottom Performers, Aging) used to get no
-            // such sheet, so their workbook had no title anywhere.
-            {
-                const fl = mgmtGetFilters();
-                const bits = [];
-                if (fl.contractor) bits.push("Contractor: " + fl.contractor);
-                if (fl.category) bits.push("Category: " + fl.category);
-                if (fl.status) bits.push("Status: " + fl.status);
-                const ws = wb.addWorksheet("Summary");
-                ws.addRow([mgmtGetTitle()]).font = { bold: true, size: 14 };
-                ws.addRow([mgmtLastReportTitle + " — generated " + new Date().toLocaleDateString('en-GB')]);
-                ws.addRow(["Period: " + fl.periodLabel + (bits.length ? " · " + bits.join(" · ") : "")]);
-                ws.addRow([]);
-                if (mgmtLastReportKpis.length) {
-                    ws.addRow(["Metric", "Value"]);
-                    styleHeader(ws.getRow(5));
-                    mgmtLastReportKpis.forEach(k => styleDataRow(ws.addRow([k.label, numOrText(k.value)])));
-                    autoWidth(ws, ["Metric", "Value"], mgmtLastReportKpis.map(k => [k.label, k.value]));
-                } else {
-                    ws.getColumn(1).width = 60;
-                }
-            }
-            // Sheet names must be unique (Excel / ExcelJS reject a repeat, which used to abort the whole
-            // export) and at most 31 characters, so a clash gets " (2)", " (3)"... added.
-            const usedSheetNames = new Set(wb.worksheets.map(w => w.name.toLowerCase()));
-            const uniqueSheetName = base => {
-                let name = base.slice(0, 31), n = 2;
-                while (usedSheetNames.has(name.toLowerCase())) {
-                    const suffix = " (" + n++ + ")";
-                    name = base.slice(0, 31 - suffix.length) + suffix;
-                }
-                usedSheetNames.add(name.toLowerCase());
-                return name;
-            };
-            mgmtLastReportTables.forEach((t, i) => {
-                const safeName = (t.title || ("Table " + (i + 1))).replace(/[\\\/\?\*\[\]:]/g, "").slice(0, 31) ||
-                    ("Table " + (i + 1));
-                const ws = wb.addWorksheet(uniqueSheetName(safeName));
-                ws.addRow(t.headers);
-                styleHeader(ws.getRow(1));
-                t.rows.forEach(r => styleDataRow(ws.addRow(r.map(numOrText))));
-                autoWidth(ws, t.headers, t.rows);
-                ws.views = [{ state: "frozen", ySplit: 1 }];
+            if (typeof ExcelJS !== "undefined") return true;
+            alert("Excel export needs an internet connection the first time it's used. Please try again once you're online.");
+            return false;
+        }
+
+        // Adds the report now on screen to the workbook as one sheet.
+        async function mgmtAddReportSheet(wb, sheetName) {
+            const root = document.getElementById("mgmtReportOutput");
+            await Promise.all([...root.querySelectorAll("img")].map(i => i.decode().catch(() => {})));
+            const COLS = 12;
+            const ws = wb.addWorksheet(sheetName, {
+                views: [{ showGridLines: false }],
+                pageSetup: { paperSize: 9, orientation: "landscape", fitToPage: true, fitToWidth: 1, fitToHeight: 0,
+                    margins: { left: 0.3, right: 0.3, top: 0.4, bottom: 0.4, header: 0.2, footer: 0.2 } }
             });
+            for (let i = 1; i <= COLS; i++) ws.getColumn(i).width = 14;
+            const side = { style: "thin", color: { argb: "FFB0B8C4" } };
+            const border = { top: side, left: side, bottom: side, right: side };
+            let row = 1;
+            const put = (r, col, span, text, o) => {
+                const cell = ws.getCell(r, col);
+                const s = String(text == null ? "" : text).trim();
+                const num = /^-?(\d+|\d{1,3}(,\d{3})+)(\.\d+)?$/.test(s) && !/^0\d/.test(s);
+                cell.value = num ? Number(s.replace(/,/g, "")) : s;
+                if (num) cell.numFmt = s.includes(".") ? "#,##0.00" : "#,##0";
+                // "99%" must be a real percentage, otherwise Excel flags it as a number stored as text.
+                if (/^-?\d+(\.\d+)?%$/.test(s)) {
+                    cell.value = Number(s.slice(0, -1)) / 100;
+                    cell.numFmt = s.includes(".") ? "0.0%" : "0%";
+                }
+                cell.font = { bold: !!o.bold, size: o.size || 10 };
+                cell.alignment = { vertical: "middle", horizontal: o.align || "left", wrapText: true };
+                if (o.fill) cell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: o.fill } };
+                if (o.border) for (let c = col; c < col + span; c++) ws.getCell(r, c).border = border;
+                if (span > 1) ws.mergeCells(r, col, r, col + span - 1);
+                const lines = Math.ceil(s.length / (span * 13)) || 1;
+                ws.getRow(r).height = Math.max(ws.getRow(r).height || 15, lines * ((o.size || 10) + 5));
+            };
+            const line = (text, o) => { if (String(text).trim()) put(row++, 1, COLS, text, o || {}); };
+            const picture = (dataUrl, w, h, col) => {
+                const id = wb.addImage({ base64: dataUrl, extension: /^data:image\/jpe?g/.test(dataUrl) ? "jpeg" : "png" });
+                ws.addImage(id, { tl: { col: col || 0, row: row - 1 }, ext: { width: w, height: h } });
+            };
+            const table = t => {
+                const trs = [...t.querySelectorAll("tr")];
+                if (!trs.length) return;
+                const n = [...trs[0].cells].reduce((a, c) => a + c.colSpan, 0);
+                // Each column gets only the sheet columns its own content needs (headers may wrap onto two lines).
+                const spans = Array.from({ length: n }, (_, i) => Math.min(4, Math.max(1, ...trs.map(tr => {
+                    const c = tr.cells.length === n ? tr.cells[i] : null;
+                    if (!c) return 1;
+                    const len = c.textContent.trim().length;
+                    return Math.ceil((c.tagName === "TH" ? len / 2 : len) / 13);
+                }))));
+                trs.forEach(tr => {
+                    let col = 1;
+                    const head = !!tr.closest("thead");
+                    [...tr.cells].forEach((c, i) => {
+                        const width = c.colSpan > 1 ? spans.slice(i, i + c.colSpan).reduce((t, v) => t + v, 0) : spans[i];
+                        put(row, col, width, c.textContent, { bold: head || tr.classList.contains("total"),
+                            align: head ? "center" : (/^(-?[\d,.]+%?(\+\*)?|—)$/.test(c.textContent.trim()) ? "right" : "left"),
+                            fill: head ? "FFE8EDF3" : null, border: true });
+                        col += width;
+                    });
+                    row++;
+                });
+                row++;
+            };
+            const walk = el => {
+                if (el.classList.contains("no-print")) return;
+                if (el.classList.contains("rp-head")) {
+                    const logo = el.querySelector("img");
+                    if (logo && /^data:image\/(png|jpe?g)/.test(logo.src) && logo.naturalHeight) {
+                        picture(logo.src, Math.min(200, 50 * logo.naturalWidth / logo.naturalHeight), 50);
+                        row += 3;
+                    }
+                    el.querySelectorAll("h1,p").forEach(x => line(x.textContent, x.tagName === "H1" ? { bold: true, size: 16 } : {}));
+                    row++;
+                } else if (el.classList.contains("rp-cards")) {
+                    const cards = [...el.querySelectorAll(".rp-card")];
+                    for (let i = 0; i < cards.length; i += 4) {
+                        cards.slice(i, i + 4).forEach((card, j) => {
+                            const col = j * 3 + 1;
+                            put(row, col, 3, card.querySelector("h4").textContent, { align: "center", fill: "FFF1F5F9", border: true });
+                            put(row + 1, col, 3, card.querySelector(".v").textContent, { bold: true, size: 16, align: "center", border: true });
+                        });
+                        row += 3;
+                    }
+                } else if (el.tagName === "TABLE") {
+                    table(el);
+                } else if (el.tagName === "CANVAS") {
+                    if (!el.width || !el.height) return;
+                    const w = Math.min(1150, el.clientWidth || el.width);
+                    const h = w * el.height / el.width;
+                    picture(el.toDataURL("image/png"), w, h);
+                    row += Math.ceil(h / 20) + 1;
+                } else if (el.querySelector("div,table,p,h1,h2,h3,h4,ul,li,canvas")) {
+                    [...el.children].forEach(walk);
+                } else {
+                    const title = el.matches(".rp-section-title,.rp-kpi-legend-title,h1,h2,h3,h4");
+                    line(el.textContent, title ? { bold: true, size: 12 } : {});
+                }
+            };
+            [...root.children].forEach(walk);
+        }
+
+        async function mgmtDownloadWorkbook(wb, name) {
             const buf = await wb.xlsx.writeBuffer();
             const blob = new Blob([buf], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" });
             const a = document.createElement("a");
             a.href = URL.createObjectURL(blob);
-            a.download = "WDD_" + mgmtLastReportTitle.replace(/\s+/g, "_") + "_" + todayDateStr() + ".xlsx";
+            a.download = "WDD_" + name.replace(/\s+/g, "_") + "_" + todayDateStr() + ".xlsx";
             document.body.appendChild(a);
             a.click();
             document.body.removeChild(a);
             URL.revokeObjectURL(a.href);
         }
+
+        async function mgmtExportExcel() {
+            if (!mgmtLastReportHtml) { alert("Generate a report first."); return; }
+            if (!await mgmtExcelReady()) return;
+            const wb = new ExcelJS.Workbook();
+            wb.creator = mgmtGetTitle();
+            await mgmtAddReportSheet(wb, "Report");
+            await mgmtDownloadWorkbook(wb, mgmtLastReportTitle);
+        }
+
+        function mgmtFillMultiList() {
+            const box = document.getElementById("mgmtMultiList");
+            if (box.children.length) return;
+            [...document.getElementById("mgmtReportType").options].forEach(o => {
+                const label = document.createElement("label");
+                label.style.cssText = "display:flex;gap:6px;align-items:center;";
+                const cb = document.createElement("input");
+                cb.type = "checkbox"; cb.value = o.value;
+                label.append(cb, o.textContent.trim());
+                box.appendChild(label);
+            });
+        }
+
+        // One workbook, one sheet per ticked report, using the current filters.
+        async function mgmtExportExcelMulti() {
+            const types = [...document.querySelectorAll("#mgmtMultiList input:checked")].map(c => c.value);
+            if (!types.length) { alert("Tick at least one report type."); return; }
+            if (!await mgmtExcelReady()) return;
+            const select = document.getElementById("mgmtReportType");
+            const previous = select.value, hadReport = !!mgmtLastReportHtml;
+            const wb = new ExcelJS.Workbook();
+            wb.creator = mgmtGetTitle();
+            try {
+                for (const type of types) {
+                    select.value = type;
+                    mgmtGenerateReport();
+                    const name = (MGMT_REPORT_TITLES[type] || type).replace(/[\\\/?*\[\]:]/g, "").slice(0, 27);
+                    await mgmtAddReportSheet(wb, wb.getWorksheet(name) ? name + " (" + (wb.worksheets.length + 1) + ")" : name);
+                }
+                await mgmtDownloadWorkbook(wb, "Management_Reports");
+            } finally {
+                select.value = previous;
+                if (hadReport) mgmtGenerateReport();
+            }
+        }
+        window.mgmtExportExcelMulti = mgmtExportExcelMulti;
+        window.mgmtFillMultiList = mgmtFillMultiList;
         window.mgmtExportExcel = mgmtExportExcel;
 
         // ---- PowerPoint export: title slide, KPI slide, one slide per chart
@@ -30055,7 +30305,7 @@ html.wdd-unlocked #wddPinLock{display:none}
                             ${group.map((item, ii) => `
                                 <label style="display:flex;align-items:center;gap:8px;font-size:12px;padding:3px 0 3px 24px;">
                                     <input type="radio" name="ccCanonical_${gi}" value="${ii}" ${ii === 0 ? "checked" : ""}>
-                                    <strong>${item.raw}</strong>
+                                    <strong>${escHtml(item.raw)}</strong>
                                     <span style="color:var(--muted)">— used ${item.count} time(s)</span>
                                 </label>
                             `).join("")}
@@ -30221,7 +30471,7 @@ html.wdd-unlocked #wddPinLock{display:none}
                             ${group.map((item, ii) => `
                                 <label style="display:flex;align-items:center;gap:8px;font-size:12px;padding:3px 0 3px 24px;">
                                     <input type="radio" name="acCanonical_${gi}" value="${ii}" ${ii === 0 ? "checked" : ""}>
-                                    <strong>${item.raw}</strong>
+                                    <strong>${escHtml(item.raw)}</strong>
                                     <span style="color:var(--muted)">— used ${item.count} time(s)</span>
                                 </label>
                             `).join("")}
@@ -30377,7 +30627,7 @@ html.wdd-unlocked #wddPinLock{display:none}
                             ${group.areas.map((item, ii) => `
                                 <label style="display:flex;align-items:center;gap:8px;font-size:12px;padding:3px 0 3px 24px;">
                                     <input type="radio" name="baCanonical_${gi}" value="${ii}" ${ii === 0 ? "checked" : ""}>
-                                    <strong>${item.raw}</strong>
+                                    <strong>${escHtml(item.raw)}</strong>
                                     <span style="color:var(--muted)">— used ${item.count} time(s)</span>
                                 </label>
                             `).join("")}
@@ -30738,7 +30988,7 @@ html.wdd-unlocked #wddPinLock{display:none}
             document.getElementById("blocksInlineNo").textContent = b.no;
             document.getElementById("blocksInlineName").value = b.name;
             const team = document.getElementById("blocksInlineTeam");
-            if (!team.options.length) team.innerHTML = Array.from(document.getElementById("blockEditTeam").options).map(o => `<option value="${o.value}">${o.textContent}</option>`).join("");
+            if (!team.options.length) team.innerHTML = Array.from(document.getElementById("blockEditTeam").options).map(o => `<option value="${escHtml(o.value)}">${escHtml(o.textContent)}</option>`).join("");
             team.value = getBlockTeam(b.no) || "";
             bar.style.display = "flex";
             setTimeout(() => { const n = document.getElementById("blocksInlineName"); if (n && blocksInlineKey === key) { n.focus(); n.select(); } }, 30);
@@ -31392,7 +31642,7 @@ html.wdd-unlocked #wddPinLock{display:none}
                                 <label style="display:flex;align-items:flex-start;gap:8px;font-size:12px;padding:3px 0 3px 24px;">
                                     <input type="radio" name="bnCanonical_${gi}" value="${ii}" ${ii === 0 ? "checked" : ""} style="margin-top:2px;" onchange="const g=document.getElementById('bnGroupChk_${gi}'); if(g && !g.checked){g.checked=true; g.dispatchEvent(new Event('change'));}">
                                     <span>
-                                        <strong>${item.raw}</strong>
+                                        <strong>${escHtml(item.raw)}</strong>
                                         <span style="color:var(--muted)">— used ${item.count} time(s)</span>
                                         ${item.unfixable ?
                                             '<div style="color:var(--amber,#b45309);font-weight:600;margin-top:2px;">⚠️ Every record with this name has more than one block number in its Area text (e.g. "Block ' +
@@ -31640,6 +31890,7 @@ html.wdd-unlocked #wddPinLock{display:none}
         // as autoFixKnownContractorNames above: same place in the sequence,
         // just reached by an explicit call now.
         function wddHideBootOverlayStep() {
+            document.documentElement.removeAttribute('data-restoring');
             const overlay = document.getElementById('wddBootOverlay');
             if (!overlay) return;
             const reveal = function () {
@@ -34320,7 +34571,8 @@ html.wdd-unlocked #wddPinLock{display:none}
     nhcExportCustomCSV:['nhc','export','NHC custom-field export'],
     msExportCustomCSV:['maintenance','export','Maintenance custom-field export'],
     activityLogExportExcel:['system','export','Activity Log exported to Excel'],
-    mgmtExportExcel:['system','export','Management Report exported to Excel']
+    mgmtExportExcel:['system','export','Management Report exported to Excel'],
+    mgmtExportExcelMulti:['system','export','Management Report exported to Excel'],
   };
   const wrapAudit=(name,action)=>{try{const fn=window[name];if(typeof fn!=='function'||fn.__wddAudit)return;const w=function(){const t=performance.now();let ok=true;try{return fn.apply(this,arguments);}catch(e){ok=false;throw e;}finally{perf[name]=performance.now()-t;const l=AUDIT_LABELS[name]||['system',action,name];try{logActivityEntry(l[0],l[1],l[2],null,null,ok?'Success':'Failed');}catch(e){}}};w.__wddAudit=true;window[name]=w;}catch(e){}};
   ['fullBackupNow','nhcExportCustomCSV','msExportCustomCSV','activityLogExportExcel','mgmtExportExcel'].forEach((n)=>wrapAudit(n,n==='fullBackupNow'?'backup':'operation'));
@@ -34349,6 +34601,7 @@ html.wdd-unlocked #wddPinLock{display:none}
     nhcPrintSummary:['nhc','print','NHC summary printed'],
     nhcBackup:['nhc','backup','NHC JSON backup downloaded'],
     msExportCSV:['maintenance','export','Maintenance records exported'],
+    msExportActive:['maintenance','export','Active maintenance jobs exported'],
     msPrint:['maintenance','print','Maintenance records printed'],
     msPrintSummary:['maintenance','print','Maintenance summary printed'],
     msPrintCustomFields:['maintenance','print','Maintenance selected fields printed'],
@@ -34537,4 +34790,5 @@ html.wdd-unlocked #wddPinLock{display:none}
   if (document.readyState === "complete") install(); else window.addEventListener("load", install);
 })();
 </script>
+<div id="wddPageEnd"></div>
 </body></html>

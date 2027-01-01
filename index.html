@@ -4419,14 +4419,19 @@ html.wdd-unlocked #wddPinLock{display:none}
                                 </div>
                                 <div class="filter-group" style="min-width:120px;">
                                     <div class="filter-label">Status</div>
-                                    <select class="filter-input" id="dashTeamStatus" onchange="renderDashTeamTable()"></select>
+                                    <details id="dashTeamStatus" style="position:relative;" onfocusout="if (!this.contains(event.relatedTarget)) this.open = false;">
+                                        <summary class="filter-input" id="dashTeamStatusText" style="cursor:pointer;list-style:none;white-space:nowrap;">All</summary>
+                                        <div id="dashTeamStatusList" tabindex="-1" style="position:absolute;right:0;top:calc(100% + 4px);z-index:50;min-width:190px;padding:8px 12px;border:1px solid rgba(100,116,139,.35);border-radius:10px;background:var(--card-bg, #fff);box-shadow:0 10px 28px rgba(15,23,42,.18);"></div>
+                                    </details>
                                 </div>
                             </div>
                         </div>
+                        <div style="overflow-x:auto;">
                         <table class="breakdown-table" style="max-width:800px;">
-                            <thead><tr><th>#</th><th>Team</th><th>Projects</th><th style="width:45%;">Share</th></tr></thead>
+                            <thead><tr><th>Team</th><th>Projects</th><th>Closed</th><th>Submitted</th><th>Completed</th><th>In Progress</th><th>On Hold</th><th>Not Started</th><th title="Completed + In Progress + On Hold + Not Started">Active</th><th>% Complete</th></tr></thead>
                             <tbody id="dashTeamBody"></tbody>
                         </table>
+                        </div>
                     </div>
 
                     <div class="card" style="margin-top:16px;">
@@ -8091,13 +8096,22 @@ html.wdd-unlocked #wddPinLock{display:none}
         // copy rather than going stale. WDD_BUILD_VERSION is a simple
         // human-readable label (bump it on meaningful rounds of changes);
         // WDD_BUILD_NUMBER/TIMESTAMP track the exact edit.
-        const WDD_BUILD_VERSION = "v4.10";
-        const WDD_BUILD_TIMESTAMP = "31/12/2026 20:00 local time (UTC+03:00)";
-        const WDD_BUILD_NUMBER = "20261231.2000";
+        const WDD_BUILD_VERSION = "v4.19";
+        const WDD_BUILD_TIMESTAMP = "01/01/2027 17:00 local time (UTC+03:00)";
+        const WDD_BUILD_NUMBER = "20270101.1700";
         // REQUIRED BUILD CHANGELOG: update this list and the build number /
         // timestamp every time the HTML build is changed. On first load of a
         // new build, the entry is persisted to the Activity Log's Updated Values.
         const WDD_BUILD_CHANGES = [
+            "Copying a table now pastes into separate Excel cells",
+            "Dashboard Projects by Team: Submitted shown separately and left out of Active",
+            "Dashboard Projects by Team: added Active column; Closed now comes before Completed",
+            "Dashboard Projects by Team: same style as the Year-wise table, with % Complete",
+            "Dashboard Projects by Team: added Completed, Closed, In Progress, On Hold and Not Started columns",
+            "Dashboard Projects by Team: Month defaults to All",
+            "Dashboard Projects by Team: filters are kept when the browser is refreshed",
+            "Dashboard Projects by Team: more than one status can be selected",
+            "NHC Records: year filter defaults to the current year, even before it has records",
             "Dashboard: added Projects by Team table with Year, Month, Team and Status filters",
             "Screen no longer shrinks sideways when the scrollbar appears",
             "Global Search: project details can also open the project in QC Projects",
@@ -11576,7 +11590,9 @@ html.wdd-unlocked #wddPinLock{display:none}
                 // markup is full of layout indentation and pastes as big gaps - plain text only then.
                 const onlyTable = Array.from(div.children).every(c => /^(TABLE|THEAD|TBODY|TFOOT|TR|TD|TH)$/.test(c.tagName)) &&
                     !div.querySelector('.card, .card-header, form, h1, h2, h3, h4, label, select, textarea');
-                if (onlyTable && singleValue === null) e.clipboardData.setData('text/html', div.innerHTML);
+                // Bare thead / tbody / tr markup needs a <table> around it, or Excel pastes it all into one cell.
+                if (onlyTable && singleValue === null) e.clipboardData.setData('text/html',
+                    div.querySelector(':scope > table') ? div.innerHTML : '<table>' + div.innerHTML + '</table>');
                 e.clipboardData.setData('text/plain', onlyTable ? plainText : cleanBlock(plainText));
                 e.preventDefault();
             } catch (err) { /* fall through to the browser's default copy on any error */ }
@@ -13808,14 +13824,22 @@ html.wdd-unlocked #wddPinLock{display:none}
             const rows = records.map(r => ({
                 year: String(r["Year"] || ""), month: String(r["Month"] || ""),
                 team: normalizeTeamValue(r["Team"]) || "Not assigned",
-                status: normalizeStatusValue(wddStatusForStats(r["Status"])) || "Not set"
+                status: (() => {
+                    const st = wddStatusForStats(r["Status"]);
+                    // Survey finished and already sent to the client (waiting for approval).
+                    if (st === "Completed" && (String(r["Status"]).trim() === "Submitted" || String(r["Submission Date"] || "").trim())) return "Submitted";
+                    return ["Completed", "Closed", "On Hold", "Not Started"].includes(st) ? st : "In Progress";
+                })()
             }));
             const order = m => { const i = ["jan","feb","mar","apr","may","jun","jul","aug","sep","oct","nov","dec"].indexOf(m.slice(0, 3).toLowerCase()); return i < 0 ? Number(m) : i + 1; };
+            // Filter choices are remembered for this browser tab, so a refresh keeps them.
+            let saved = {};
+            try { saved = JSON.parse(sessionStorage.getItem("wdd_dash_team_filters2")) || {}; } catch (e) {}
             const fill = (id, key, sort, initial) => {
                 const el = document.getElementById(id);
                 const values = [...new Set(rows.map(r => r[key]).filter(Boolean))].sort(sort);
                 // Defaults (this year / month) are applied once, when data is first there.
-                const wanted = el.dataset.ready ? el.value : (values.find(initial || (() => false)) || "");
+                const wanted = el.dataset.ready ? el.value : (saved[key] !== undefined ? saved[key] : (values.find(initial || (() => false)) || ""));
                 el.innerHTML = `<option value="">All</option>` + values.map(v => `<option value="${escHtml(v)}">${escHtml(v)}</option>`).join("");
                 el.value = values.includes(wanted) ? wanted : "";
                 if (rows.length) el.dataset.ready = "1";
@@ -13823,22 +13847,45 @@ html.wdd-unlocked #wddPinLock{display:none}
             };
             const now = new Date();
             const year = fill("dashTeamYear", "year", (a, b) => b - a, v => v === String(now.getFullYear()));
-            const month = fill("dashTeamMonth", "month", (a, b) => order(a) - order(b), v => order(v) === now.getMonth() + 1);
+            const month = fill("dashTeamMonth", "month", (a, b) => order(a) - order(b));
             const team = fill("dashTeamTeam", "team", (a, b) => a.localeCompare(b, undefined, { numeric: true }));
-            const status = fill("dashTeamStatus", "status", (a, b) => a.localeCompare(b));
-            const list = rows.filter(r => (!year || r.year === year) && (!month || r.month === month) && (!status || r.status === status));
+            const box = document.getElementById("dashTeamStatusList");
+            // Nothing ticked means all statuses.
+            const picked = box.dataset.values ? [...box.querySelectorAll("input:checked")].map(c => c.value) : (saved.status || []);
+            const statuses = [...new Set(rows.map(r => r.status))].sort((a, b) => a.localeCompare(b));
+            if (box.dataset.values !== statuses.join("|")) {
+                box.dataset.values = statuses.join("|");
+                box.innerHTML = statuses.map(v => `<label style="display:flex;gap:8px;align-items:center;padding:4px 0;cursor:pointer;white-space:nowrap;"><input type="checkbox" value="${escHtml(v)}" ${picked.includes(v) ? "checked" : ""} onchange="renderDashTeamTable()">${escHtml(v)}</label>`).join("") +
+                    `<button type="button" class="btn btn-ghost btn-sm" style="margin-top:6px;" onclick="this.parentElement.querySelectorAll('input').forEach(c => c.checked = false); renderDashTeamTable();">Clear (all statuses)</button>`;
+            }
+            const chosen = [...box.querySelectorAll("input:checked")].map(c => c.value);
+            document.getElementById("dashTeamStatusText").textContent = (chosen.length > 1 ? chosen.length + " selected" : chosen[0] || "All") + " ▾";
+            if (rows.length) {
+                try { sessionStorage.setItem("wdd_dash_team_filters2", JSON.stringify({ year, month, team, status: chosen })); } catch (e) {}
+            }
+            const list = rows.filter(r => (!year || r.year === year) && (!month || r.month === month) && (!chosen.length || chosen.includes(r.status)));
             const counts = {};
             list.forEach(r => { counts[r.team] = (counts[r.team] || 0) + 1; });
             // Share is of all teams, so it stays meaningful when one team is picked.
             const shown = Object.entries(counts).filter(([t]) => !team || t === team).sort((a, b) => b[1] - a[1]);
             const total = shown.reduce((t, e) => t + e[1], 0);
-            body.innerHTML = shown.length ? shown.map(([t, n], i) => {
-                const share = Math.round(n / list.length * 1000) / 10;
-                return `<tr><td>${i + 1}</td><td><strong>${escHtml(t)}</strong></td><td>${n}</td><td>
-                    <div style="display:flex;align-items:center;gap:8px;"><div style="flex:1;height:8px;border-radius:4px;background:rgba(100,116,139,.18);overflow:hidden;"><div style="width:${share}%;height:100%;background:#2484e4;"></div></div><span style="width:48px;text-align:right;">${share}%</span></div></td></tr>`;
-            }).join("") + `<tr style="font-weight:800;"><td></td><td>Grand Total</td><td>${total}</td><td style="text-align:right;">${Math.round(total / list.length * 1000) / 10}%</td></tr>`
-                : `<tr><td colspan="4" style="text-align:center;">No projects match these filters.</td></tr>`;
-            document.getElementById("dashTeamNote").textContent = `${month || "All months"} ${year || "(all years)"} · ${status || "All statuses"} · by Last Survey date`;
+            const cols = ["Closed", "Submitted", "Completed", "In Progress", "On Hold", "Not Started"];
+            const cells = t => {
+                const mine = list.filter(r => t === null ? !team || r.team === team : r.team === t);
+                return cols.map(c => `<td>${mine.filter(r => r.status === c).length}</td>`).join("") +
+                    `<td>${mine.filter(r => r.status !== "Closed" && r.status !== "Submitted").length}</td>`; // Active
+            };
+            const pct = teamName => {
+                const mine = list.filter(r => teamName === null ? !team || r.team === team : r.team === teamName);
+                const done = mine.filter(r => ["Completed", "Submitted", "Closed"].includes(r.status)).length;
+                const v = mine.length ? Math.round(done / mine.length * 100) : 0;
+                return `<td style="text-align:right;font-weight:700;color:${v >= 80 ? "var(--green)" : v >= 40 ? "#b45309" : "#b91c1c"};">${v}%</td>`;
+            };
+            const right = html => html.replace(/<td>/g, '<td style="text-align:right;">');
+            body.innerHTML = shown.length ? shown.map(([t, n]) => `<tr><td>${escHtml(t)}</td>${right(`<td>${n}</td>${cells(t)}`)}${pct(t)}</tr>`).join("") +
+                `<tr class="tot"><td style="text-align:left;">TOTAL</td>${right(`<td>${total}</td>${cells(null)}`)}${pct(null).replace(/color:[^;]+;/, "")}</tr>`
+                : `<tr><td colspan="10" style="text-align:center;">No projects match these filters.</td></tr>`;
+            document.getElementById("dashTeamNote").textContent = `${month || "All months"} ${year || "(all years)"} · ${chosen.join(", ") || "All statuses"} · by Last Survey date`;
         }
         window.renderDashTeamTable = renderDashTeamTable;
 
@@ -19256,6 +19303,7 @@ html.wdd-unlocked #wddPinLock{display:none}
                 if (monthFilter && my.month !== monthFilter) return;
                 years.add(String(my.year));
             });
+            years.add(String(new Date().getFullYear())); // always offered, so it can be the default before it has records
             const sorted = [...years].sort((a, b) => b - a);
             sel.innerHTML = '<option value="">All Years</option>' + sorted.map(y =>
                 `<option ${String(y)===prev?"selected":""}>${y}</option>`).join("");
